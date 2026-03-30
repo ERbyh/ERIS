@@ -1,0 +1,2628 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ERIS - ระบบห้องอุบัติเหตุฉุกเฉิน โรงพยาบาลบางใหญ่</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root {
+  --primary: #0D6EFD;
+  --primary-dark: #0B5ED7;
+  --primary-light: #E8F0FE;
+  --sidebar-from: #1A56DB;
+  --sidebar-to: #1E40AF;
+  --white: #FFFFFF;
+  --gray-50: #F8FAFC;
+  --gray-100: #F1F5F9;
+  --gray-200: #E2E8F0;
+  --gray-300: #CBD5E1;
+  --gray-500: #94A3B8;
+  --gray-600: #64748B;
+  --gray-700: #475569;
+  --gray-900: #0F172A;
+  --triage-resus: #DC2626;
+  --triage-emergency: #DB2777;
+  --triage-urgent: #D97706;
+  --triage-semiurgent: #16A34A;
+  --triage-nonurgent: #64748B;
+  --success: #16A34A;
+  --danger: #DC2626;
+  --warning: #D97706;
+  --sidebar-width: 220px;
+  --radius: 10px;
+  --shadow: 0 1px 4px rgba(0,0,0,0.08);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.10);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; font-family: 'Sarabun', sans-serif; font-size: 15px; color: var(--gray-900); background: var(--gray-50); }
+
+/* ========== APP LAYOUT ========== */
+#appScreen { display: flex; height: 100vh; flex-direction: row; overflow: hidden; }
+
+/* SIDEBAR */
+.sidebar {
+  width: var(--sidebar-width); min-width: var(--sidebar-width);
+  background: linear-gradient(180deg, var(--sidebar-from) 0%, var(--sidebar-to) 100%);
+  display: flex; flex-direction: column;
+  overflow-y: auto; overflow-x: hidden;
+  z-index: 100;
+}
+.sidebar-logo {
+  padding: 20px 18px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.12);
+  display: flex; align-items: center; gap: 10px;
+}
+.sidebar-logo .logo-box {
+  width: 36px; height: 36px; border-radius: 8px;
+  background: rgba(255,255,255,0.15);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.sidebar-logo .logo-box svg { width: 20px; height: 20px; fill: none; stroke: white; stroke-width: 2.2; }
+.sidebar-logo .logo-text { line-height: 1.2; }
+.sidebar-logo .logo-text strong { font-size: 17px; font-weight: 700; color: white; letter-spacing: 1.5px; }
+.sidebar-logo .logo-text span { font-size: 11px; color: rgba(255,255,255,0.65); display: block; }
+.sidebar-nav { flex: 1; padding: 12px 10px; }
+.nav-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 10px 12px; border-radius: 8px; cursor: pointer;
+  color: rgba(255,255,255,0.82); font-size: 14px; font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+  user-select: none; margin-bottom: 2px;
+}
+.nav-item:hover { background: rgba(255,255,255,0.1); color: white; }
+.nav-item.active { background: white; color: var(--primary); font-weight: 600; }
+.nav-item svg { width: 17px; height: 17px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 2; }
+.nav-item .nav-arrow { margin-left: auto; width: 14px; height: 14px; transition: transform 0.2s; }
+.nav-item.open .nav-arrow { transform: rotate(180deg); }
+.nav-sub { overflow: hidden; max-height: 0; transition: max-height 0.3s ease; }
+.nav-sub.open { max-height: 300px; }
+.nav-sub-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px 8px 38px; border-radius: 6px; cursor: pointer;
+  color: rgba(255,255,255,0.70); font-size: 13px;
+  transition: background 0.15s, color 0.15s; margin-bottom: 1px;
+}
+.nav-sub-item:hover { background: rgba(255,255,255,0.08); color: white; }
+.nav-sub-item.active { color: rgba(255,255,255,0.95); background: rgba(255,255,255,0.1); font-weight: 600; }
+.sidebar-footer {
+  padding: 12px 10px;
+  border-top: 1px solid rgba(255,255,255,0.12);
+}
+.logout-btn {
+  display: flex; align-items: center; gap: 9px;
+  padding: 10px 12px; border-radius: 8px; cursor: pointer;
+  color: rgba(255,255,255,0.75); font-size: 14px;
+  transition: background 0.15s;
+}
+.logout-btn:hover { background: rgba(255,255,255,0.1); color: white; }
+.logout-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* MAIN CONTENT */
+.main-content { flex: 1; overflow-y: auto; overflow-x: hidden; background: var(--gray-50); }
+.page { display: none; padding: 0; animation: fadeIn 0.2s ease; }
+.page.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* PAGE HEADER BANNER */
+.page-banner {
+  background: linear-gradient(135deg, #1A56DB 0%, #2563EB 55%, #3B82F6 100%);
+  padding: 24px 32px; display: flex; align-items: center; gap: 16px;
+  margin-bottom: 28px;
+}
+.banner-icon {
+  width: 48px; height: 48px; border-radius: 12px;
+  background: rgba(255,255,255,0.18);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.banner-icon svg { width: 26px; height: 26px; fill: none; stroke: white; stroke-width: 2; }
+.banner-text h2 { font-size: 21px; font-weight: 700; color: white; line-height: 1.3; }
+.banner-text p { font-size: 13px; color: rgba(255,255,255,0.8); margin-top: 2px; }
+.banner-actions { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+
+/* CONTENT AREA */
+.content-area { padding: 0 32px 32px; }
+
+/* CARDS */
+.card {
+  background: var(--white); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 22px 24px;
+  border: 1px solid var(--gray-100);
+}
+.card-title {
+  font-size: 14px; font-weight: 700; color: var(--gray-700);
+  margin-bottom: 16px; padding-bottom: 12px;
+  border-bottom: 1px solid var(--gray-100);
+  display: flex; align-items: center; gap: 8px;
+}
+.card-title svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* FORM ELEMENTS */
+.form-group { margin-bottom: 18px; }
+.form-label {
+  display: block; font-size: 13px; font-weight: 600; color: var(--gray-700);
+  margin-bottom: 6px;
+}
+.form-label .req { color: var(--danger); margin-left: 2px; }
+.form-control {
+  width: 100%; padding: 10px 13px; border: 1.5px solid var(--gray-200);
+  border-radius: 8px; font-family: 'Sarabun', sans-serif; font-size: 14px;
+  color: var(--gray-900); background: white;
+  transition: border-color 0.2s;
+}
+.form-control:focus { outline: none; border-color: var(--primary); }
+.form-control:read-only { background: var(--gray-50); color: var(--gray-600); }
+.form-control.invalid { border-color: var(--danger); }
+select.form-control { cursor: pointer; }
+.form-row { display: grid; gap: 16px; }
+.form-row.col2 { grid-template-columns: 1fr 1fr; }
+.form-row.col3 { grid-template-columns: 1fr 1fr 1fr; }
+.form-row.col4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+
+/* TRIAGE LEVEL BUTTONS */
+.triage-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.triage-btn {
+  flex: 1; min-width: 100px; padding: 13px 8px;
+  border: 3px solid transparent; border-radius: 10px;
+  font-family: 'Sarabun', sans-serif; font-size: 14px; font-weight: 700;
+  color: white; cursor: pointer;
+  transition: opacity 0.15s, transform 0.12s, box-shadow 0.15s, filter 0.15s;
+  opacity: 0.60; filter: grayscale(25%);
+  position: relative;
+}
+.triage-btn:hover { opacity: 0.92; filter: none; transform: translateY(-1px); }
+.triage-btn.selected {
+  opacity: 1; filter: none; transform: translateY(-2px);
+  border-color: white;
+  box-shadow: 0 0 0 3px currentColor, 0 6px 20px rgba(0,0,0,0.25);
+}
+.triage-btn.selected::after {
+  content: '';
+  position: absolute; top: -9px; right: -9px;
+  width: 20px; height: 20px;
+  background: white; border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316a34a' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+  background-size: 13px; background-repeat: no-repeat; background-position: center;
+}
+.triage-btn.resus { background: var(--triage-resus); }
+.triage-btn.resus.selected::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dc2626' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E"); }
+.triage-btn.emergency { background: var(--triage-emergency); }
+.triage-btn.emergency.selected::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23db2777' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E"); }
+.triage-btn.urgent { background: var(--triage-urgent); }
+.triage-btn.urgent.selected::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d97706' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E"); }
+.triage-btn.semiurgent { background: var(--triage-semiurgent); }
+.triage-btn.nonurgent { background: var(--triage-nonurgent); }
+
+/* RADIO & CHECKBOX */
+.radio-group, .check-group { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+.radio-item, .check-item { display: flex; align-items: center; gap: 7px; cursor: pointer; font-size: 14px; }
+.radio-item input, .check-item input { cursor: pointer; width: 16px; height: 16px; accent-color: var(--primary); }
+
+/* BUTTONS */
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 10px 20px; border-radius: 8px; border: none;
+  font-family: 'Sarabun', sans-serif; font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: opacity 0.15s, transform 0.1s;
+}
+.btn:hover { opacity: 0.9; transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+.btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+.btn-primary { background: linear-gradient(135deg, #1A56DB, #2563EB); color: white; }
+.btn-secondary { background: var(--gray-100); color: var(--gray-700); }
+.btn-success { background: linear-gradient(135deg, #15803D, #16A34A); color: white; }
+.btn-danger { background: linear-gradient(135deg, #B91C1C, #DC2626); color: white; }
+.btn-outline { background: white; color: var(--primary); border: 1.5px solid var(--primary); }
+.btn-sm { padding: 6px 14px; font-size: 13px; }
+.btn-lg { padding: 13px 28px; font-size: 16px; }
+.btn-block { width: 100%; justify-content: center; }
+
+/* BADGES */
+.badge {
+  display: inline-flex; align-items: center; padding: 3px 10px;
+  border-radius: 20px; font-size: 12px; font-weight: 700; white-space: nowrap;
+}
+.badge-resus { background: #FEE2E2; color: var(--triage-resus); }
+.badge-emergency { background: #FCE7F3; color: var(--triage-emergency); }
+.badge-urgent { background: #FEF3C7; color: var(--triage-urgent); }
+.badge-semiurgent { background: #DCFCE7; color: var(--triage-semiurgent); }
+.badge-nonurgent { background: var(--gray-100); color: var(--gray-600); }
+.badge-blue { background: var(--primary-light); color: var(--primary-dark); }
+.badge-gray { background: var(--gray-100); color: var(--gray-600); }
+
+/* KPI CARDS */
+.kpi-grid { display: grid; gap: 16px; margin-bottom: 24px; }
+.kpi-grid.col3 { grid-template-columns: repeat(3, 1fr); }
+.kpi-grid.col4 { grid-template-columns: repeat(4, 1fr); }
+.kpi-card {
+  border-radius: var(--radius); padding: 20px 22px; color: white;
+  position: relative; overflow: hidden;
+}
+.kpi-card::after {
+  content: ''; position: absolute; right: -20px; top: -20px;
+  width: 100px; height: 100px; border-radius: 50%;
+  background: rgba(255,255,255,0.08);
+}
+.kpi-card .kpi-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.85; margin-bottom: 6px; }
+.kpi-card .kpi-value { font-size: 32px; font-weight: 700; line-height: 1; margin-bottom: 4px; }
+.kpi-card .kpi-sub { font-size: 12px; opacity: 0.78; }
+.kpi-blue { background: linear-gradient(135deg, #1A56DB, #2563EB); }
+.kpi-green { background: linear-gradient(135deg, #15803D, #16A34A); }
+.kpi-orange { background: linear-gradient(135deg, #C2410C, #EA580C); }
+.kpi-pink { background: linear-gradient(135deg, #9D174D, #DB2777); }
+
+/* TABLE */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+thead th {
+  background: var(--gray-50); padding: 11px 14px;
+  font-size: 12px; font-weight: 700; color: var(--gray-600);
+  text-align: left; border-bottom: 2px solid var(--gray-200);
+  white-space: nowrap;
+}
+tbody td {
+  padding: 11px 14px; font-size: 13.5px; color: var(--gray-900);
+  border-bottom: 1px solid var(--gray-100); vertical-align: middle;
+}
+tbody tr:hover { background: var(--gray-50); }
+
+/* TOAST */
+#toastContainer {
+  position: fixed; top: 20px; right: 20px; z-index: 9999;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.toast {
+  padding: 13px 18px; border-radius: 10px; font-size: 14px; font-weight: 600;
+  box-shadow: var(--shadow-md); animation: slideIn 0.3s ease;
+  display: flex; align-items: center; gap: 10px; min-width: 260px;
+}
+.toast svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; flex-shrink: 0; }
+.toast-success { background: #F0FDF4; color: #15803D; border: 1px solid #BBF7D0; }
+.toast-error { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
+.toast-warning { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+@keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+
+/* MODAL */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+  z-index: 1000; display: none; align-items: flex-start; justify-content: center;
+  padding: 24px; overflow-y: auto;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: white; border-radius: 14px; width: 100%; max-width: 760px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.2); margin: auto;
+  animation: modalIn 0.25s ease;
+}
+@keyframes modalIn { from { opacity: 0; transform: scale(0.96) translateY(-10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.modal-header {
+  padding: 20px 24px; border-bottom: 1px solid var(--gray-100);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal-header h3 { font-size: 17px; font-weight: 700; color: var(--gray-900); }
+.modal-close {
+  width: 32px; height: 32px; border: none; background: var(--gray-100);
+  border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  color: var(--gray-600); font-size: 18px; transition: background 0.15s;
+}
+.modal-close:hover { background: var(--gray-200); }
+.modal-body { padding: 24px; }
+.modal-footer { padding: 16px 24px; border-top: 1px solid var(--gray-100); display: flex; gap: 10px; justify-content: flex-end; }
+
+/* TABS */
+.tab-bar { display: flex; gap: 4px; border-bottom: 2px solid var(--gray-200); margin-bottom: 20px; flex-wrap: wrap; }
+.tab-btn {
+  padding: 9px 18px; border: none; background: none; cursor: pointer;
+  font-family: 'Sarabun', sans-serif; font-size: 14px; font-weight: 600;
+  color: var(--gray-500); border-bottom: 2px solid transparent;
+  margin-bottom: -2px; transition: color 0.15s, border-color 0.15s;
+  display: flex; align-items: center; gap: 6px;
+}
+.tab-btn:hover { color: var(--gray-700); }
+.tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* PATIENT CARD (ER Nurse) */
+.patient-card {
+  background: white; border-radius: var(--radius);
+  border: 1px solid var(--gray-200); padding: 16px 18px;
+  transition: box-shadow 0.2s; cursor: pointer;
+  margin-bottom: 10px;
+}
+.patient-card:hover { box-shadow: var(--shadow-md); border-color: var(--gray-300); }
+.patient-card-header { display: flex; align-items: flex-start; gap: 12px; }
+.patient-info { flex: 1; }
+.patient-name { font-size: 15px; font-weight: 700; color: var(--gray-900); margin-bottom: 3px; }
+.patient-meta { font-size: 13px; color: var(--gray-600); }
+.patient-actions { display: flex; gap: 8px; align-items: center; }
+.time-badge {
+  font-size: 12px; font-weight: 700; padding: 4px 10px;
+  border-radius: 20px; background: var(--gray-100); color: var(--gray-700);
+}
+.time-badge.overtime { background: #FEE2E2; color: var(--danger); }
+
+/* SECTION DIVIDER */
+.section-title {
+  font-size: 14px; font-weight: 700; color: var(--gray-700);
+  margin-bottom: 16px; padding-bottom: 10px;
+  border-bottom: 2px solid var(--primary-light);
+  display: flex; align-items: center; gap: 8px;
+}
+.section-title::before {
+  content: ''; display: inline-block; width: 4px; height: 18px;
+  background: var(--primary); border-radius: 2px; flex-shrink: 0;
+}
+
+/* PUBLIC DISPLAY specific */
+#publicPage { background: #F8FAFC; min-height: 100vh; }
+.public-header {
+  background: white; border-bottom: 1px solid var(--gray-200);
+  padding: 16px 32px; display: flex; align-items: center; justify-content: space-between;
+}
+.public-clock { font-size: 36px; font-weight: 700; color: var(--gray-900); font-variant-numeric: tabular-nums; }
+.public-clock-sub { font-size: 12px; color: var(--gray-500); text-align: right; }
+.public-content { padding: 24px 32px; display: grid; grid-template-columns: 360px 1fr; gap: 24px; }
+.triage-count-card {
+  border-radius: 10px; padding: 14px 18px; margin-bottom: 10px;
+  display: flex; align-items: center; justify-content: space-between;
+  border: 1px solid transparent;
+}
+.triage-count-card.resus { background: #FEF2F2; border-color: #FECACA; }
+.triage-count-card.emergency { background: #FDF4FF; border-color: #F5D0FE; }
+.triage-count-card.urgent { background: #FFFBEB; border-color: #FDE68A; }
+.triage-count-card.semiurgent { background: #F0FDF4; border-color: #BBF7D0; }
+.triage-count-card.nonurgent { background: var(--gray-50); border-color: var(--gray-200); }
+.triage-count-name { font-size: 15px; font-weight: 700; }
+.triage-count-num { font-size: 28px; font-weight: 700; }
+.triage-count-card.resus .triage-count-name, .triage-count-card.resus .triage-count-num { color: var(--triage-resus); }
+.triage-count-card.emergency .triage-count-name, .triage-count-card.emergency .triage-count-num { color: var(--triage-emergency); }
+.triage-count-card.urgent .triage-count-name, .triage-count-card.urgent .triage-count-num { color: var(--triage-urgent); }
+.triage-count-card.semiurgent .triage-count-name, .triage-count-card.semiurgent .triage-count-num { color: var(--triage-semiurgent); }
+.triage-count-card.nonurgent .triage-count-name, .triage-count-card.nonurgent .triage-count-num { color: var(--gray-600); }
+
+/* Alert Banner */
+.alert-banner {
+  background: linear-gradient(90deg, #991B1B 0%, #DC2626 30%, #991B1B 100%);
+  color: white; overflow: hidden; display: none;
+  border-top: 3px solid #FCA5A5; border-bottom: 3px solid #FCA5A5;
+  position: relative;
+}
+.alert-banner.show { display: block; }
+.alert-ticker-wrap {
+  display: flex; align-items: center; padding: 0;
+}
+.alert-ticker-label {
+  background: #7F1D1D; color: white; font-size: 12px; font-weight: 800;
+  padding: 14px 18px; white-space: nowrap; letter-spacing: 1px;
+  text-transform: uppercase; flex-shrink: 0;
+  display: flex; align-items: center; gap: 8px;
+  border-right: 2px solid rgba(255,255,255,0.2);
+}
+.alert-ticker-label svg { width:18px; height:18px; fill:none; stroke:white; stroke-width:2.2; animation: pulseDot 1s ease-in-out infinite; }
+@keyframes pulseDot { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.2);opacity:0.7} }
+.alert-ticker-track { flex: 1; overflow: hidden; }
+.alert-ticker-inner {
+  display: inline-flex; gap: 80px; white-space: nowrap;
+  animation: tickerScroll 22s linear infinite;
+  padding: 13px 0;
+}
+.alert-ticker-inner:hover { animation-play-state: paused; }
+.alert-msg-th { font-size: 15px; font-weight: 700; }
+.alert-msg-en { font-size: 13px; font-weight: 500; opacity: 0.85; }
+@keyframes tickerScroll {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+/* FILTER BAR */
+.filter-bar {
+  background: white; border: 1px solid var(--gray-200); border-radius: var(--radius);
+  padding: 16px 20px; display: flex; align-items: center; gap: 12px;
+  margin-bottom: 20px; flex-wrap: wrap;
+}
+.filter-bar .form-control { margin: 0; max-width: 200px; }
+
+/* STAT ROW */
+.stat-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--gray-100); font-size: 14px; }
+.stat-row:last-child { border-bottom: none; }
+.stat-row .stat-label { color: var(--gray-700); display: flex; align-items: center; gap: 8px; }
+.stat-row .stat-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.stat-row .stat-val { font-weight: 700; color: var(--gray-900); }
+
+/* Fast Track badge colors */
+.ft-trauma { background: #FFF7ED; color: #C2410C; border: 1px solid #FED7AA; }
+.ft-stroke { background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
+.ft-stemi { background: #FFF1F2; color: #BE123C; border: 1px solid #FECDD3; }
+.ft-sepsis { background: #F0FDF4; color: #15803D; border: 1px solid #BBF7D0; }
+
+/* CHART CONTAINERS */
+.chart-container { position: relative; height: 220px; }
+
+/* SEARCH */
+.search-bar-wrap {
+  background: white; border: 1.5px solid var(--gray-200); border-radius: 10px;
+  padding: 16px 20px; display: grid;
+  grid-template-columns: 1fr 200px 180px auto; gap: 12px; align-items: end;
+  margin-bottom: 20px;
+}
+.search-bar-wrap .form-control { margin: 0; }
+
+/* INFO BOXES in Fast Track forms */
+.calc-box {
+  background: var(--primary-light); border: 1px solid #BFDBFE;
+  border-radius: 8px; padding: 10px 14px; font-size: 13px; color: var(--primary-dark);
+  font-weight: 600; display: flex; align-items: center; justify-content: space-between;
+}
+
+/* INLINE CHECKBOX GRID */
+.checkbox-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.checkbox-grid label { display: flex; align-items: center; gap: 7px; font-size: 13.5px; cursor: pointer; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--gray-200); transition: background 0.15s; }
+.checkbox-grid label:hover { background: var(--gray-50); }
+.checkbox-grid input[type=checkbox] { accent-color: var(--primary); width: 15px; height: 15px; cursor: pointer; }
+
+/* DIVIDER */
+hr.divider { border: none; border-top: 1px solid var(--gray-200); margin: 20px 0; }
+
+/* DISPOSITION GRID */
+.dispo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.dispo-btn {
+  padding: 10px 12px; border: 1.5px solid var(--gray-200); border-radius: 8px;
+  background: white; font-family: 'Sarabun', sans-serif; font-size: 13px; font-weight: 600;
+  color: var(--gray-700); cursor: pointer; text-align: center; transition: all 0.15s;
+}
+.dispo-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+.dispo-btn.selected { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+
+
+/* STAMP BUTTON */
+.stamp-group { display: flex; gap: 6px; align-items: stretch; }
+.stamp-group .form-control { flex: 1; }
+.stamp-btn {
+  padding: 0 12px; border: 1.5px solid var(--primary); border-radius: 8px;
+  background: var(--primary-light); color: var(--primary); cursor: pointer;
+  font-family: 'Sarabun', sans-serif; font-size: 12px; font-weight: 700;
+  white-space: nowrap; transition: background 0.15s, color 0.15s;
+  display: flex; align-items: center; gap: 5px; flex-shrink: 0;
+}
+.stamp-btn:hover { background: var(--primary); color: white; }
+.stamp-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+
+/* ============================================================
+   RESPONSIVE — Mobile / Tablet / Desktop
+   ============================================================ */
+
+/* --- Tablet landscape & small desktop: ≤ 1200px --- */
+@media (max-width: 1200px) {
+  :root { --sidebar-width: 200px; }
+  .kpi-grid.col3 { grid-template-columns: repeat(3, 1fr); }
+  .page-banner { padding: 20px 24px; }
+  .content-area { padding: 0 24px 28px; }
+}
+
+/* --- Tablet portrait: ≤ 900px --- */
+@media (max-width: 900px) {
+  :root { --sidebar-width: 180px; font-size: 14px; }
+
+  /* Grids */
+  .form-row.col4  { grid-template-columns: 1fr 1fr; }
+  .form-row.col3  { grid-template-columns: 1fr 1fr; }
+  .kpi-grid.col3  { grid-template-columns: repeat(3, 1fr); }
+  .kpi-grid.col4  { grid-template-columns: repeat(2, 1fr); }
+  .analytics-grid { grid-template-columns: 1fr; }
+  .public-content { grid-template-columns: 1fr; padding: 16px; }
+
+  /* Dashboard 3-col → 2-col */
+  .dash-stats-grid { grid-template-columns: 1fr 1fr !important; }
+
+  /* Banner */
+  .page-banner { flex-wrap: wrap; gap: 12px; }
+  .banner-actions { flex-wrap: wrap; gap: 8px; margin-left: 0; width: 100%; }
+  .banner-actions .form-control { max-width: 100% !important; flex: 1; min-width: 120px; }
+
+  /* Filter */
+  .filter-bar { flex-wrap: wrap; }
+  .filter-bar .form-control { max-width: 100% !important; flex: 1; min-width: 140px; }
+
+  /* Triage buttons */
+  .triage-btns { gap: 6px; }
+  .triage-btn  { min-width: 80px; padding: 11px 6px; font-size: 13px; }
+
+  /* Search */
+  .search-bar-wrap { grid-template-columns: 1fr 1fr; }
+
+  /* FT stats row */
+  .ft-stats-4col { grid-template-columns: 1fr 1fr !important; }
+}
+
+/* --- Mobile: ≤ 640px --- */
+@media (max-width: 640px) {
+  :root { --sidebar-width: 0px; font-size: 14px; }
+
+  html, body { overflow-x: hidden; }
+
+  /* Sidebar — icon-only strip */
+  .sidebar {
+    position: fixed; left: 0; top: 0; bottom: 0;
+    width: 56px !important; min-width: 56px !important;
+    z-index: 200; overflow: visible;
+    transition: width 0.25s ease;
+  }
+  .sidebar.expanded {
+    width: 220px !important;
+    box-shadow: 4px 0 20px rgba(0,0,0,0.25);
+  }
+  .sidebar-logo .logo-text  { display: none; }
+  .sidebar.expanded .sidebar-logo .logo-text { display: block; }
+  .nav-item span, .nav-sub-item { opacity: 0; pointer-events: none; width: 0; overflow: hidden; white-space: nowrap; transition: opacity 0.2s; }
+  .sidebar.expanded .nav-item span { opacity: 1; pointer-events: auto; width: auto; }
+  .sidebar.expanded .nav-sub-item { opacity: 1; pointer-events: auto; width: auto; }
+  .logout-btn span { display: none; }
+  .sidebar.expanded .logout-btn span { display: inline; }
+  .nav-item .nav-arrow { display: none; }
+  .sidebar.expanded .nav-item .nav-arrow { display: block; }
+
+  /* Hamburger button */
+  #hamburgerBtn {
+    display: flex !important;
+    position: fixed; top: 12px; left: 12px; z-index: 300;
+    width: 36px; height: 36px;
+    background: var(--primary); border: none; border-radius: 8px;
+    align-items: center; justify-content: center; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+  #hamburgerBtn svg { width: 18px; height: 18px; stroke: white; fill: none; stroke-width: 2; }
+
+  /* Overlay when sidebar expanded */
+  #sidebarOverlay { display: none; }
+  #sidebarOverlay.show {
+    display: block;
+    position: fixed; inset: 0; background: rgba(0,0,0,0.35);
+    z-index: 199;
+  }
+
+  /* Main content — full width */
+  .main-content { margin-left: 56px; width: calc(100vw - 56px); }
+
+  /* Grids → single column */
+  .form-row.col2, .form-row.col3, .form-row.col4 { grid-template-columns: 1fr; }
+  .kpi-grid.col3, .kpi-grid.col4 { grid-template-columns: repeat(2, 1fr); }
+  .analytics-grid { grid-template-columns: 1fr; }
+  .dash-stats-grid { grid-template-columns: 1fr !important; }
+  .ft-stats-4col  { grid-template-columns: 1fr 1fr !important; }
+
+  /* Spacing */
+  .content-area { padding: 0 12px 24px; }
+  .page-banner  { padding: 14px 16px; gap: 10px; }
+  .banner-text h2 { font-size: 17px; }
+  .banner-actions { width: 100%; flex-wrap: wrap; margin-left: 0; gap: 8px; }
+  .banner-actions .form-control { flex: 1; min-width: 100px; max-width: 100% !important; }
+  .banner-icon { width: 40px; height: 40px; }
+  .banner-icon svg { width: 22px; height: 22px; }
+
+  /* Cards */
+  .card { padding: 14px 14px; }
+
+  /* Triage buttons */
+  .triage-btns { gap: 5px; }
+  .triage-btn  { min-width: 58px; padding: 10px 4px; font-size: 12px; }
+
+  /* KPI cards */
+  .kpi-card .kpi-value { font-size: 26px; }
+
+  /* Search */
+  .search-bar-wrap { grid-template-columns: 1fr; gap: 10px; }
+
+  /* Filter bar */
+  .filter-bar { flex-direction: column; gap: 8px; }
+  .filter-bar .form-control { max-width: 100% !important; }
+
+  /* Modal */
+  .modal { margin: 8px; border-radius: 10px; }
+  .modal-body { padding: 16px; }
+
+  /* Table — scroll */
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { min-width: 560px; }
+
+  /* Public display */
+  .public-content { padding: 12px; gap: 12px; }
+  .public-clock { font-size: 28px; }
+  .public-header { padding: 12px 16px; }
+
+  /* Stamp group */
+  .stamp-group { flex-wrap: nowrap; }
+  .stamp-btn { padding: 0 10px; font-size: 11px; }
+
+  /* Dispo grid */
+  .dispo-grid { grid-template-columns: repeat(2, 1fr); }
+
+  /* Analytics tab bar */
+  .tab-bar { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
+  .tab-btn  { flex-shrink: 0; font-size: 13px; padding: 8px 14px; }
+}
+
+/* --- Small mobile: ≤ 380px --- */
+@media (max-width: 380px) {
+  .triage-btn { font-size: 11px; padding: 9px 3px; min-width: 50px; }
+  .kpi-grid.col3, .kpi-grid.col4 { grid-template-columns: 1fr; }
+  .banner-text h2 { font-size: 15px; }
+}
+
+/* LOADING SPINNER */
+.spinner {
+  width: 32px; height: 32px; border: 3px solid var(--gray-200);
+  border-top-color: var(--primary); border-radius: 50%;
+  animation: spin 0.7s linear infinite; margin: 40px auto;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* EMPTY STATE */
+.empty-state { text-align: center; padding: 60px 20px; color: var(--gray-500); }
+.empty-state svg { width: 48px; height: 48px; margin-bottom: 12px; stroke: var(--gray-300); fill: none; stroke-width: 1.5; }
+.empty-state p { font-size: 15px; }
+
+/* ADMIT LATE REASON */
+#admitLateBox { background: #FEF3C7; border: 1px solid #FDE68A; border-radius: 8px; padding: 14px 16px; margin-top: 12px; }
+
+/* ANALYTICS GRID */
+.analytics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+@media (max-width: 900px) { .analytics-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div id="toastContainer"></div>
+
+<!-- ========== APP SCREEN ========== -->
+<div id="appScreen">
+
+  <!-- HAMBURGER (mobile only) -->
+  <button id="hamburgerBtn" style="display:none" onclick="toggleSidebar()">
+    <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+  </button>
+  <div id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar" id="mainSidebar">
+    <div class="sidebar-logo">
+      <div class="logo-box">
+        <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      </div>
+      <div class="logo-text">
+        <strong>ERIS</strong>
+        <span>รพ.บางใหญ่</span>
+      </div>
+    </div>
+    <div class="sidebar-nav">
+      <div class="nav-item active" onclick="navigate('triage')" data-page="triage">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        <span>Triage (คัดกรอง)</span>
+      </div>
+      <div class="nav-item" onclick="navigate('ernurse')" data-page="ernurse">
+        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>ER Nurse</span>
+      </div>
+      <div class="nav-item" onclick="navigate('public')" data-page="public">
+        <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        <span>Public Display</span>
+      </div>
+      <div class="nav-item" onclick="navigate('dashboard')" data-page="dashboard">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span>Dashboard</span>
+      </div>
+      <div class="nav-item" id="analyticsNav" onclick="toggleAnalyticsMenu()">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span>Analytics (สถิติ)</span>
+        <svg class="nav-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div class="nav-sub" id="analyticsSub">
+        <div class="nav-sub-item" onclick="navigate('analytics-volume')" data-page="analytics-volume">ยอดผู้มารับบริการ</div>
+        <div class="nav-sub-item" onclick="navigate('analytics-triage')" data-page="analytics-triage">Over &amp; Under Triage</div>
+        <div class="nav-sub-item" onclick="navigate('analytics-fasttrack')" data-page="analytics-fasttrack">Fast Track &amp; Trauma</div>
+        <div class="nav-sub-item" onclick="navigate('analytics-admit')" data-page="analytics-admit">Admit ล่าช้า</div>
+      </div>
+      <div class="nav-item" onclick="navigate('search')" data-page="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span>Search</span>
+      </div>
+    </div>
+    </nav>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+
+    <!-- ===== TRIAGE PAGE ===== -->
+    <div id="triagePage" class="page active">
+      <div class="page-banner">
+        <div class="banner-icon"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></div>
+        <div class="banner-text">
+          <h2>ลงทะเบียนคัดกรอง (Triage)</h2>
+          <p>กรอกข้อมูลผู้ป่วยแรกรับเพื่อคัดกรองระดับความรุนแรง</p>
+        </div>
+      </div>
+      <div class="content-area">
+        <div class="card" style="margin-bottom:20px">
+          <div class="section-title">ข้อมูลทั่วไป</div>
+          <div class="form-row col2" style="margin-bottom:16px">
+            <div class="form-group" style="margin:0">
+              <label class="form-label">HN <span class="req">*</span></label>
+              <input type="text" id="t_hn" class="form-control" placeholder="กรอก HN" inputmode="numeric">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="form-label">ชื่อ-นามสกุล (พร้อมคำนำหน้า) <span class="req">*</span></label>
+              <input type="text" id="t_name" class="form-control" placeholder="เช่น นาย สมชาย ใจดี" oninput="autoDetectGender()">
+            </div>
+          </div>
+          <div class="form-row col4">
+            <div class="form-group" style="margin:0">
+              <label class="form-label">เพศ</label>
+              <input type="text" id="t_gender" class="form-control" readonly placeholder="ตรวจจากคำนำหน้า">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="form-label">อายุ (ปี) <span class="req">*</span></label>
+              <input type="number" id="t_age" class="form-control" min="0" max="120" placeholder="0">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="form-label">เวร (AUTO)</label>
+              <input type="text" id="t_shift" class="form-control" readonly>
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="form-label">ผู้ป่วยมาโดย</label>
+              <select id="t_arrival" class="form-control">
+                <option value="มาเอง">มาเอง</option>
+                <option value="EMS (ALS บางใหญ่)">EMS (ALS บางใหญ่)</option>
+                <option value="EMS (ALS อื่น)">EMS (ALS อื่น)</option>
+                <option value="EMS (BLS)">EMS (BLS)</option>
+                <option value="EMS (FR)">EMS (FR)</option>
+                <option value="Refer In">Refer In</option>
+                <option value="รับจาก OPD">รับจาก OPD</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:20px">
+          <div class="section-title">การคัดกรอง (TRIAGE)</div>
+          <div class="form-group">
+            <label class="form-label">ระดับความรุนแรง (ESI) <span class="req">*</span></label>
+            <div class="triage-btns" id="triageBtns">
+              <button class="triage-btn resus" onclick="selectTriage('Resuscitation',this)">Resuscitation</button>
+              <button class="triage-btn emergency" onclick="selectTriage('Emergency',this)">Emergency</button>
+              <button class="triage-btn urgent" onclick="selectTriage('Urgent',this)">Urgent</button>
+              <button class="triage-btn semiurgent" onclick="selectTriage('Semi Urgent',this)">Semi Urgent</button>
+              <button class="triage-btn nonurgent" onclick="selectTriage('Non Urgent',this)">Non Urgent</button>
+            </div>
+          </div>
+          <div class="form-row col2">
+            <div class="form-group" style="margin:0">
+              <label class="form-label">วันที่-เวลาคัดกรอง <span class="req">*</span></label>
+              <div class="stamp-group">
+                <input type="datetime-local" id="t_datetime" class="form-control">
+                <button type="button" class="stamp-btn" onclick="stampNow('t_datetime')" title="ประทับเวลาปัจจุบัน">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  ตอนนี้
+                </button>
+              </div>
+            </div>
+            <div></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:20px">
+          <div class="section-title">ผู้บาดเจ็บ</div>
+          <div class="check-group" style="margin-bottom:14px">
+            <label class="check-item">
+              <input type="checkbox" id="t_isTrauma" onchange="toggleTrauma()">
+              ใช่ เป็นผู้บาดเจ็บ
+            </label>
+          </div>
+          <div id="traumaCauseBox" style="display:none">
+            <div class="form-group" style="margin:0">
+              <label class="form-label">สาเหตุการบาดเจ็บ <span class="req">*</span></label>
+              <select id="t_traumaCause" class="form-control">
+                <option value="">-- เลือกสาเหตุ --</option>
+                <option>อุบัติเหตุจราจร</option>
+                <option>พลัดตกหกล้ม</option>
+                <option>สัมผัสกับแรงเชิงกลจากวัตถุ</option>
+                <option>สัมผัสแรงจากสัตว์หรือบุคคล</option>
+                <option>จมน้ำ</option>
+                <option>ถูกคุกคามการหายใจ</option>
+                <option>สัมผัสไฟฟ้า รังสี หรืออุณหภูมิ</option>
+                <option>สัมผัสควันไฟหรือเปลวไฟ</option>
+                <option>สัมผัสความร้อนหรือของร้อน</option>
+                <option>สารพิษหรือสัตว์มีพิษ</option>
+                <option>พลังงานจากธรรมชาติ</option>
+                <option>ทำร้ายตนเอง</option>
+                <option>ถูกทำร้าย</option>
+                <option>การดำเนินการทางกฎหมาย</option>
+                <option>ไม่ทราบสาเหตุ</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:24px">
+          <div class="section-title">ส่งตรวจ</div>
+          <div class="radio-group">
+            <label class="radio-item"><input type="radio" name="t_sendTo" value="ER" checked> ส่งตรวจ ER</label>
+            <label class="radio-item"><input type="radio" name="t_sendTo" value="OPD"> ส่งตรวจ OPD</label>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end">
+          <button class="btn btn-primary btn-lg" onclick="saveTriage()">
+            <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            บันทึกข้อมูล Triage
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== ER NURSE PAGE ===== -->
+    <div id="ernursePage" class="page">
+      <div class="page-banner">
+        <div class="banner-icon"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+        <div class="banner-text">
+          <h2>ER Nurse Dashboard</h2>
+          <p>จัดการข้อมูลผู้ป่วยในห้องฉุกเฉิน</p>
+        </div>
+        <div class="banner-actions">
+          <span id="erPatientCount" class="badge badge-blue" style="font-size:14px;padding:6px 14px">0 ราย</span>
+          <button class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.5);color:white" onclick="loadERNurse()">
+            <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-.49-5.1"/></svg>
+            รีเฟรช
+          </button>
+        </div>
+      </div>
+      <div class="content-area">
+        <div class="filter-bar">
+          <input type="text" id="erSearch" class="form-control" placeholder="ค้นหาชื่อ หรือ HN..." oninput="filterERPatients()" style="max-width:260px;margin:0">
+          <select id="erFilterLevel" class="form-control" onchange="filterERPatients()" style="max-width:200px;margin:0">
+            <option value="">ทุกระดับความรุนแรง</option>
+            <option value="Resuscitation">Resuscitation</option>
+            <option value="Emergency">Emergency</option>
+            <option value="Urgent">Urgent</option>
+            <option value="Semi Urgent">Semi Urgent</option>
+            <option value="Non Urgent">Non Urgent</option>
+          </select>
+        </div>
+        <div id="erPatientList">
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            <p>ไม่มีผู้ป่วยใน ER ขณะนี้</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PUBLIC DISPLAY PAGE ===== -->
+    <div id="publicPage" class="page">
+      <div id="publicAlertBanner" class="alert-banner">
+        <div class="alert-ticker-wrap">
+          <div class="alert-ticker-label">
+            <svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            แจ้งเตือนฉุกเฉิน
+          </div>
+          <div class="alert-ticker-track">
+            <div class="alert-ticker-inner" id="alertTickerInner">
+              <span class="alert-msg-th">ขณะนี้ทีมแพทย์กำลังเร่งให้การช่วยเหลือผู้ป่วยวิกฤตฉุกเฉิน&nbsp;&nbsp;ขออภัยในความไม่สะดวกหากท่านต้องรอตรวจนานกว่าปกติ</span>
+              <span class="alert-msg-en">Emergency Status: Life-threatening case in progress. We appreciate your patience.</span>
+              <span class="alert-msg-th">ขณะนี้ทีมแพทย์กำลังเร่งให้การช่วยเหลือผู้ป่วยวิกฤตฉุกเฉิน&nbsp;&nbsp;ขออภัยในความไม่สะดวกหากท่านต้องรอตรวจนานกว่าปกติ</span>
+              <span class="alert-msg-en">Emergency Status: Life-threatening case in progress. We appreciate your patience.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="public-header">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#1A56DB,#3B82F6);display:flex;align-items:center;justify-content:center">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </div>
+          <div>
+            <div style="font-size:16px;font-weight:700">สถานะห้องฉุกเฉิน (ER Status)</div>
+            <div style="font-size:12px;color:var(--gray-500)">โรงพยาบาลบางใหญ่</div>
+          </div>
+        </div>
+        <div>
+          <div class="public-clock" id="publicClock">00:00</div>
+          <div class="public-clock-sub" id="publicClockSub">อัปเดตล่าสุด: --</div>
+        </div>
+      </div>
+      <div class="public-content">
+        <div>
+          <div style="font-size:13px;font-weight:700;color:var(--gray-600);margin-bottom:12px;text-transform:uppercase;letter-spacing:0.5px">จำนวนผู้ป่วยรอรับบริการ</div>
+          <div class="triage-count-card resus"><span class="triage-count-name">Resuscitation</span><span class="triage-count-num" id="pub_resus">0</span></div>
+          <div class="triage-count-card emergency"><span class="triage-count-name">Emergency</span><span class="triage-count-num" id="pub_emergency">0</span></div>
+          <div class="triage-count-card urgent"><span class="triage-count-name">Urgent</span><span class="triage-count-num" id="pub_urgent">0</span></div>
+          <div class="triage-count-card semiurgent"><span class="triage-count-name">Semi Urgent</span><span class="triage-count-num" id="pub_semiurgent">0</span></div>
+          <div class="triage-count-card nonurgent"><span class="triage-count-name">Non Urgent</span><span class="triage-count-num" id="pub_nonurgent">0</span></div>
+        </div>
+        <div class="card" style="padding:20px">
+          <div style="font-size:13px;font-weight:700;color:var(--gray-600);margin-bottom:14px;text-transform:uppercase;letter-spacing:0.5px">รายชื่อผู้ป่วยในห้องฉุกเฉิน</div>
+          <div id="publicPatientList">
+            <div class="empty-state"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><p>ไม่มีผู้ป่วยในขณะนี้</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== DASHBOARD PAGE ===== -->
+    <div id="dashboardPage" class="page">
+      <div class="page-banner">
+        <div class="banner-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></div>
+        <div class="banner-text"><h2>Executive Dashboard</h2><p>รายงานสรุปข้อมูลเชิงสถิติ (แบบละเอียด)</p></div>
+        <div class="banner-actions">
+          <input type="date" id="db_date" class="form-control" style="background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.4);color:white;max-width:170px">
+          <select id="db_shift" class="form-control" style="background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.4);color:white;max-width:130px">
+            <option value="">ทุกเวร</option>
+            <option value="เวรดึก">เวรดึก</option>
+            <option value="เวรเช้า">เวรเช้า</option>
+            <option value="เวรบ่าย">เวรบ่าย</option>
+          </select>
+          <button class="btn btn-sm" style="background:rgba(255,255,255,0.2);border:1.5px solid rgba(255,255,255,0.5);color:white;font-weight:600" onclick="loadDashboard()">
+            <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-.49-5.1"/></svg>
+            โหลดข้อมูล
+          </button>
+          <button class="btn btn-sm" style="background:rgba(255,255,255,0.1);border:1.5px solid rgba(255,255,255,0.35);color:rgba(255,255,255,0.85)" onclick="clearDashboardFilter()">ล้าง</button>
+        </div>
+      </div>
+      <div class="content-area">
+        <div class="kpi-grid col3" id="dashKPIs">
+          <div class="kpi-card kpi-blue"><div class="kpi-label">ภาระงานทั้งหมด</div><div class="kpi-value" id="db_total">0</div><div class="kpi-sub" id="db_total_sub">ใหม่: 0 | รับแล้ว: 0</div></div>
+          <div class="kpi-card kpi-green"><div class="kpi-label">ส่งตรวจ ER</div><div class="kpi-value" id="db_er">0</div><div class="kpi-sub" id="db_er_sub">OPD: 0 ราย</div></div>
+          <div class="kpi-card kpi-orange"><div class="kpi-label">TRAUMA</div><div class="kpi-value" id="db_trauma">0</div><div class="kpi-sub" id="db_trauma_sub">Non-Trauma: 0 ราย</div></div>
+        </div>
+        <div class="dash-stats-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px">
+          <div class="card">
+            <div class="card-title"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>ระดับความรุนแรง (Triage)</div>
+            <div id="db_triageLevels"></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>มาโดย (Transport)</div>
+            <div id="db_transport"></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Fast Track (จำนวนราย)</div>
+            <div id="db_fasttrack"></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>สถานะจำหน่าย (Disposition)</div>
+            <div id="db_disposition"></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Admit Wards</div>
+            <div id="db_wards"></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>ER Length of Stay</div>
+            <div id="db_los"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== ANALYTICS: VOLUME ===== -->
+    <div id="analytics-volumePage" class="page">
+      <div class="page-banner">
+        <div class="banner-icon"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
+        <div class="banner-text"><h2>ยอดผู้มารับบริการ</h2><p>สถิติและวิเคราะห์ข้อมูลย้อนหลัง</p></div>
+        <div class="banner-actions">
+          <input type="date" id="vol_from" class="form-control" style="background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.4);color:white;max-width:160px">
+          <input type="date" id="vol_to" class="form-control" style="background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.4);color:white;max-width:160px">
+          <button class="btn btn-success btn-sm" onclick="loadVolumeAnalytics()">โหลด</button>
+        </div>
+      </div>
+      <div class="content-area">
+        <div class="kpi-grid col4" style="margin-bottom:24px">
+          <div class="card" style="padding:18px"><div style="font-size:12px;color:var(--gray-500);font-weight:700;margin-bottom:4px">ผู้ป่วยทั้งหมด</div><div style="font-size:30px;font-weight:700;color:var(--primary)" id="vol_total">0</div><div style="height:3px;background:var(--primary);border-radius:2px;margin-top:8px;width:40%"></div></div>
+          <div class="card" style="padding:18px"><div style="font-size:12px;color:var(--gray-500);font-weight:700;margin-bottom:4px">ER / OPD</div><div style="font-size:30px;font-weight:700;color:#16A34A" id="vol_er_opd">0 / 0</div><div style="height:3px;background:#16A34A;border-radius:2px;margin-top:8px;width:40%"></div></div>
+          <div class="card" style="padding:18px"><div style="font-size:12px;color:var(--gray-500);font-weight:700;margin-bottom:4px">TRAUMA / NON</div><div style="font-size:30px;font-weight:700;color:#EA580C" id="vol_trauma_non">0 / 0</div><div style="height:3px;background:#EA580C;border-radius:2px;margin-top:8px;width:40%"></div></div>
+          <div class="card" style="padding:18px"><div style="font-size:12px;color:var(--gray-500);font-weight:700;margin-bottom:4px">FAST TRACK รวม</div><div style="font-size:30px;font-weight:700;color:#DB2777" id="vol_ft">0</div><div style="height:3px;background:#DB2777;border-radius:2px;margin-top:8px;width:40%"></div></div>
+        </div>
+        <div class="analytics-grid">
+          <div class="card"><div class="card-title">แนวโน้มจำนวนผู้ป่วย (Patient Volume)</div><div class="chart-container"><canvas id="chartVolume"></canvas></div></div>
+          <div class="card"><div class="card-title">เปรียบเทียบ ER vs OPD</div><div class="chart-container"><canvas id="chartERvsOPD"></canvas></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== ANALYTICS: OVER/UNDER TRIAGE ===== -->
+    <div id="analytics-triagePage" class="page">
+      <div class="page-banner">
+        <div class="banner-icon"><svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
+        <div class="banner-text"><h2>Over &amp; Under Triage</h2><p>สถิติและวิเคราะห์ข้อมูลย้อนหลัง</p></div>
+        <div class="banner-actions">
+          <input type="date" id="ot_from" class="form-control" style="background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.4);color:white;max-width:160px">
+          <input type="date" id="ot_to" class="form-control" style="background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.4);color:white;max-width:160px">
+          <button class="btn btn-success btn-sm" onclick="loadTriageAnalytics()">โหลด</button>
+        </div>
+      </div>
+      <div class="content-area">
+        <div class="card">
+          <div class="card-title">สถิติ Over &amp; Under Triage รายเดือน</div>
+          <div class="table-wrap">
+            <table id="triageAnalyticsTable">
+              <thead><tr><th>เดือน</th><th>จำนวนทั้งหมด</th><th>Over Triage (เคส)</th><th>Over Triage (%)</th><th>Under Triage (เคส)</th><th>Under Triage (%)</th></tr></thead>
+              <tbody id="triageAnalyticsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== ANALYTICS: FAST TRACK ===== -->
+    <div id="analytics-fasttrackPage" class="page">
+      <div class="page-banner">
+        <div class="banner-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+        <div class="banner-text"><h2>Fast Track &amp; Trauma</h2><p>สถิติและวิเคราะห์ข้อมูลย้อนหลัง</p></div>
+        <div class="banner-actions">
+          <input type="date" id="ft_from" class="form-control" style="background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.4);color:white;max-width:160px">
+          <input type="date" id="ft_to" class="form-control" style="background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.4);color:white;max-width:160px">
+          <button class="btn btn-success btn-sm" onclick="loadFastTrackAnalytics()">โหลด</button>
+        </div>
+      </div>
+      <div class="content-area">
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="switchFTTab('all',this)">ทั้งหมด</button>
+          <button class="tab-btn" onclick="switchFTTab('trauma',this)">Trauma</button>
+          <button class="tab-btn" onclick="switchFTTab('stroke',this)">Stroke</button>
+          <button class="tab-btn" onclick="switchFTTab('stemi',this)">STEMI</button>
+          <button class="tab-btn" onclick="switchFTTab('sepsis',this)">Sepsis</button>
+        </div>
+        <div id="ftTabAll" class="tab-panel active">
+          <div class="card" style="background:linear-gradient(135deg,#fff7ed,#fff);border:1px solid #fed7aa;margin-bottom:20px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
+              <div><div style="font-size:17px;font-weight:700;color:#c2410c">Trauma Statistics</div><div style="font-size:12px;color:#9a3412;margin-top:2px">ข้อมูลการบาดเจ็บและหัตถการ</div></div>
+              <div style="text-align:right"><div style="font-size:11px;color:var(--gray-500)">รายทั้งหมด</div><div style="font-size:24px;font-weight:700;color:#c2410c" id="ft_traumaTotal">0</div></div>
+            </div>
+            <div class="ft-stats-4col" style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
+              <div class="card" style="padding:14px"><div style="font-size:12px;font-weight:700;color:var(--gray-600);margin-bottom:8px">ระบบที่บาดเจ็บ</div><div id="ft_systems"></div></div>
+              <div class="card" style="padding:14px"><div style="font-size:12px;font-weight:700;color:var(--gray-600);margin-bottom:8px">หัตถการที่ทำ</div><div id="ft_procedures"></div></div>
+              <div class="card" style="padding:14px"><div style="font-size:12px;font-weight:700;color:var(--gray-600);margin-bottom:8px">การให้เลือด</div><div style="font-size:28px;font-weight:700;color:var(--danger);text-align:center" id="ft_blood">0</div><div style="font-size:11px;color:var(--gray-500);text-align:center">รายที่รับเลือด</div><hr class="divider"><div style="font-size:12px;color:var(--gray-600)">เฉลี่ยรอเลือด <span id="ft_bloodTime" style="font-weight:700">0.0</span> นาที</div></div>
+              <div class="card" style="padding:14px"><div style="font-size:12px;font-weight:700;color:var(--gray-600);margin-bottom:8px">การส่งต่อ (REFER)</div><div style="font-size:28px;font-weight:700;color:var(--primary);text-align:center" id="ft_refer">0</div><div style="font-size:11px;color:var(--gray-500);text-align:center">รายที่ส่งต่อ</div><hr class="divider"><div style="font-size:12px;color:var(--gray-600)">เฉลี่ยประสาน REFER <span id="ft_referTime" style="font-weight:700">0.0</span> นาที</div></div>
+            </div>
+          </div>
+          <div class="card"><div class="card-title">แนวโน้มผู้ป่วย Fast Track</div><div class="chart-container"><canvas id="chartFastTrack"></canvas></div></div>
+        </div>
+        <div id="ftTabTrauma" class="tab-panel"><div class="card"><div class="card-title">สถิติ Trauma Fast Track</div><div id="ftTraumaDetail"></div></div></div>
+        <div id="ftTabStroke" class="tab-panel"><div class="card"><div class="card-title">สถิติ Stroke Fast Track</div><div id="ftStrokeDetail"></div></div></div>
+        <div id="ftTabStemi" class="tab-panel"><div class="card"><div class="card-title">สถิติ STEMI Fast Track</div><div id="ftStemiDetail"></div></div></div>
+        <div id="ftTabSepsis" class="tab-panel"><div class="card"><div class="card-title">สถิติ Sepsis Fast Track</div><div id="ftSepsisDetail"></div></div></div>
+      </div>
+    </div>
+
+    <!-- ===== ANALYTICS: ADMIT LATE ===== -->
+    <div id="analytics-admitPage" class="page">
+      <div class="page-banner">
+        <div class="banner-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+        <div class="banner-text"><h2>Admit ล่าช้า</h2><p>สถิติและวิเคราะห์ข้อมูลย้อนหลัง</p></div>
+        <div class="banner-actions">
+          <input type="date" id="al_from" class="form-control" style="background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.4);color:white;max-width:160px">
+          <input type="date" id="al_to" class="form-control" style="background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.4);color:white;max-width:160px">
+          <button class="btn btn-success btn-sm" onclick="loadAdmitAnalytics()">โหลด</button>
+        </div>
+      </div>
+      <div class="content-area">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+          <div class="card">
+            <div class="card-title">จำนวนเคส Admit ล่าช้าแยกตาม Ward (&gt; 2 ชม.)</div>
+            <div id="admitLateByWard"></div>
+          </div>
+          <div class="card" style="background:#FFF5F5;border:1px solid #FECACA">
+            <div class="card-title" style="color:var(--danger)">ผู้ป่วยวิกฤต Admit ช้า (&gt; 2 ชม.)</div>
+            <div style="text-align:center;padding:20px 0">
+              <div style="font-size:12px;color:var(--danger);font-weight:700;margin-bottom:8px">จำนวนผู้ป่วย Resuscitation &amp; Emergency</div>
+              <div style="font-size:42px;font-weight:700;color:var(--danger)" id="admitLateCritical">0</div>
+              <div style="font-size:13px;color:var(--gray-500);margin-top:4px">รายที่อยู่ใน ER เกิน 2 ชั่วโมง</div>
+            </div>
+            <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin-bottom:8px">รายละเอียดสาเหตุ:</div>
+            <div id="admitLateReasons"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SEARCH PAGE ===== -->
+    <div id="searchPage" class="page">
+      <div class="page-banner">
+        <div class="banner-icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+        <div class="banner-text"><h2>ค้นหาข้อมูลผู้ป่วยย้อนหลัง</h2><p>ค้นหาด้วยชื่อ, HN หรือเลือกวันที่และเวรรับบริการ</p></div>
+      </div>
+      <div class="content-area">
+        <div class="search-bar-wrap">
+          <div>
+            <label class="form-label">ค้นหาชื่อ หรือ HN</label>
+            <input type="text" id="s_query" class="form-control" placeholder="พิมพ์ชื่อ หรือ HN...">
+          </div>
+          <div>
+            <label class="form-label">วันที่</label>
+            <input type="date" id="s_date" class="form-control">
+          </div>
+          <div>
+            <label class="form-label">เวร</label>
+            <select id="s_shift" class="form-control">
+              <option value="">ทุกเวร</option>
+              <option value="เวรดึก">เวรดึก</option>
+              <option value="เวรเช้า">เวรเช้า</option>
+              <option value="เวรบ่าย">เวรบ่าย</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:flex-end">
+            <button class="btn btn-primary" onclick="doSearch()" style="height:42px">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              ค้นหา
+            </button>
+          </div>
+        </div>
+        <div class="card">
+          <div id="searchResults">
+            <div class="empty-state"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><p>กำลังโหลดข้อมูล...</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ===== PATIENT MODAL ===== -->
+<div id="patientModal" class="modal-overlay">
+  <div class="modal" style="max-width:820px">
+    <div class="modal-header">
+      <h3 id="modalTitle">แก้ไขข้อมูลผู้ป่วย</h3>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="tab-bar">
+        <button class="tab-btn active" onclick="switchModalTab('info',this)">ข้อมูล Triage</button>
+        <button class="tab-btn" onclick="switchModalTab('fasttrack',this)">Fast Track</button>
+        <button class="tab-btn" onclick="switchModalTab('disposition',this)">การจำหน่าย</button>
+      </div>
+
+      <!-- TAB: INFO -->
+      <div id="modalTabInfo" class="tab-panel active">
+        <input type="hidden" id="m_rowId">
+        <div class="form-row col2" style="margin-bottom:14px">
+          <div class="form-group" style="margin:0"><label class="form-label">HN <span class="req">*</span></label><input type="text" id="m_hn" class="form-control"></div>
+          <div class="form-group" style="margin:0"><label class="form-label">ชื่อ-นามสกุล <span class="req">*</span></label><input type="text" id="m_name" class="form-control" oninput="autoDetectGenderModal()"></div>
+        </div>
+        <div class="form-row col4" style="margin-bottom:14px">
+          <div class="form-group" style="margin:0"><label class="form-label">เพศ</label><input type="text" id="m_gender" class="form-control" readonly></div>
+          <div class="form-group" style="margin:0"><label class="form-label">อายุ</label><input type="number" id="m_age" class="form-control"></div>
+          <div class="form-group" style="margin:0"><label class="form-label">เวร</label><input type="text" id="m_shift" class="form-control" readonly></div>
+          <div class="form-group" style="margin:0"><label class="form-label">มาโดย</label>
+            <select id="m_arrival" class="form-control">
+              <option value="มาเอง">มาเอง</option><option value="EMS (ALS บางใหญ่)">EMS (ALS บางใหญ่)</option><option value="EMS (ALS อื่น)">EMS (ALS อื่น)</option><option value="EMS (BLS)">EMS (BLS)</option><option value="EMS (FR)">EMS (FR)</option><option value="Refer In">Refer In</option><option value="รับจาก OPD">รับจาก OPD</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">ระดับ ESI</label>
+          <div class="triage-btns" id="modalTriageBtns">
+            <button class="triage-btn resus" onclick="selectTriageModal('Resuscitation',this)">Resuscitation</button>
+            <button class="triage-btn emergency" onclick="selectTriageModal('Emergency',this)">Emergency</button>
+            <button class="triage-btn urgent" onclick="selectTriageModal('Urgent',this)">Urgent</button>
+            <button class="triage-btn semiurgent" onclick="selectTriageModal('Semi Urgent',this)">Semi Urgent</button>
+            <button class="triage-btn nonurgent" onclick="selectTriageModal('Non Urgent',this)">Non Urgent</button>
+          </div>
+        </div>
+        <div class="form-row col2">
+          <div class="form-group" style="margin:0"><label class="form-label">วันที่-เวลาคัดกรอง</label><div class="stamp-group"><input type="datetime-local" id="m_datetime" class="form-control"><button type="button" class="stamp-btn" onclick="stampNow('m_datetime')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>ตอนนี้</button></div></div>
+          <div class="form-group" style="margin:0"><label class="form-label">ผู้ป่วยเป็นผู้บาดเจ็บ</label>
+            <select id="m_isTrauma" class="form-control" onchange="toggleTraumaModal()">
+              <option value="false">ไม่ใช่</option><option value="true">ใช่ เป็นผู้บาดเจ็บ</option>
+            </select>
+          </div>
+        </div>
+        <div id="m_traumaCauseBox" style="display:none;margin-top:12px">
+          <div class="form-group" style="margin:0"><label class="form-label">สาเหตุการบาดเจ็บ</label>
+            <select id="m_traumaCause" class="form-control">
+              <option value="">-- เลือกสาเหตุ --</option>
+              <option>อุบัติเหตุจราจร</option><option>พลัดตกหกล้ม</option><option>สัมผัสกับแรงเชิงกลจากวัตถุ</option><option>สัมผัสแรงจากสัตว์หรือบุคคล</option><option>จมน้ำ</option><option>ถูกคุกคามการหายใจ</option><option>สัมผัสไฟฟ้า รังสี หรืออุณหภูมิ</option><option>สัมผัสควันไฟหรือเปลวไฟ</option><option>สัมผัสความร้อนหรือของร้อน</option><option>สารพิษหรือสัตว์มีพิษ</option><option>พลังงานจากธรรมชาติ</option><option>ทำร้ายตนเอง</option><option>ถูกทำร้าย</option><option>การดำเนินการทางกฎหมาย</option><option>ไม่ทราบสาเหตุ</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: FAST TRACK -->
+      <div id="modalTabFasttrack" class="tab-panel">
+        <div class="form-group">
+          <label class="form-label">ประเภท Fast Track</label>
+          <div class="radio-group">
+            <label class="radio-item"><input type="radio" name="m_ft" value="" checked onchange="switchFTForm(this.value)"> ไม่มี</label>
+            <label class="radio-item"><input type="radio" name="m_ft" value="Trauma" onchange="switchFTForm(this.value)"> Trauma</label>
+            <label class="radio-item"><input type="radio" name="m_ft" value="Stroke" onchange="switchFTForm(this.value)"> Stroke</label>
+            <label class="radio-item"><input type="radio" name="m_ft" value="STEMI" onchange="switchFTForm(this.value)"> STEMI</label>
+            <label class="radio-item"><input type="radio" name="m_ft" value="Sepsis" onchange="switchFTForm(this.value)"> Sepsis</label>
+          </div>
+        </div>
+
+        <!-- Trauma Form -->
+        <div id="ftFormTrauma" style="display:none">
+          <hr class="divider">
+          <div class="section-title" style="color:#c2410c">Trauma Fast Track</div>
+          <div class="form-row col2" style="margin-bottom:14px">
+            <div class="form-group" style="margin:0"><label class="form-label">คะแนน GCS (1-15)</label><input type="number" id="m_gcs" class="form-control" min="1" max="15"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">ระบบที่บาดเจ็บ</label>
+            <div class="checkbox-grid">
+              <label><input type="checkbox" id="sys_ortho"> Ortho</label>
+              <label><input type="checkbox" id="sys_cardio"> Cardio</label>
+              <label><input type="checkbox" id="sys_sx"> Sx</label>
+              <label><input type="checkbox" id="sys_respi"> Respi</label>
+              <label><input type="checkbox" id="sys_neuro"> Neuro</label>
+              <label><input type="checkbox" id="sys_other"> Other</label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">หัตถการที่ทำ</label>
+            <div class="checkbox-grid">
+              <label><input type="checkbox" id="proc_ct"> CT</label>
+              <label><input type="checkbox" id="proc_ett"> ETT</label>
+              <label><input type="checkbox" id="proc_icd"> ICD</label>
+              <label><input type="checkbox" id="proc_fast"> FAST</label>
+              <label><input type="checkbox" id="proc_cpr"> CPR</label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="check-item"><input type="checkbox" id="m_bloodTrans" onchange="toggleBloodFields()"> ให้เลือด</label>
+          </div>
+          <div id="bloodFieldsBox" style="display:none">
+            <div class="form-row col2" style="margin-bottom:12px">
+              <div class="form-group" style="margin:0"><label class="form-label">เวลาขอเลือด</label><input type="datetime-local" id="m_bloodReq" class="form-control"></div>
+              <div class="form-group" style="margin:0"><label class="form-label">เวลาให้เลือด</label><input type="datetime-local" id="m_bloodGiven" class="form-control"></div>
+            </div>
+            <div class="form-row col2">
+              <div class="form-group" style="margin:0"><label class="form-label">เวลา Refer</label><input type="datetime-local" id="m_referTime" class="form-control"></div>
+              <div class="form-group" style="margin:0"><label class="form-label">เวลาโรงพยาบาลปลายทางรับ Refer</label><input type="datetime-local" id="m_destAccept" class="form-control"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stroke Form -->
+        <div id="ftFormStroke" style="display:none">
+          <hr class="divider">
+          <div class="section-title" style="color:#1d4ed8">Stroke Fast Track</div>
+          <div class="form-row col2" style="margin-bottom:14px">
+            <div class="form-group" style="margin:0"><label class="form-label">คะแนน NIHSS (0-42)</label><input type="number" id="m_nihss" class="form-control" min="0" max="42"></div>
+            <div class="form-group" style="margin:0"><label class="form-label">ให้ rT-PA หรือไม่</label>
+              <div class="radio-group" style="margin-top:10px">
+                <label class="radio-item"><input type="radio" name="m_rtpa" value="ให้" onchange="toggleRtpaField()"> ให้</label>
+                <label class="radio-item"><input type="radio" name="m_rtpa" value="ไม่ให้" checked onchange="toggleRtpaField()"> ไม่ให้</label>
+              </div>
+            </div>
+          </div>
+          <div class="form-row col2" style="margin-bottom:14px">
+            <div class="form-group" style="margin:0"><label class="form-label">เวลา Activate Stroke</label><input type="datetime-local" id="m_strokeActivate" class="form-control"></div>
+            <div class="form-group" style="margin:0"><label class="form-label">เวลา CT</label><input type="datetime-local" id="m_strokeCT" class="form-control"></div>
+          </div>
+          <div class="form-row col2" style="margin-bottom:14px">
+            <div class="form-group" style="margin:0"><label class="form-label">เวลา Consult Stroke</label><input type="datetime-local" id="m_strokeConsult" class="form-control"></div>
+            <div class="form-group" style="margin:0" id="rtpaTimeBox" style="display:none"><label class="form-label">เวลาให้ rT-PA</label><input type="datetime-local" id="m_rtpaTime" class="form-control" oninput="calcDTN()"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">เวลา Stroke รับ</label>
+            <input type="datetime-local" id="m_strokeAdmit" class="form-control" style="max-width:300px">
+          </div>
+          <div id="dtnBox" class="calc-box" style="display:none;margin-top:8px">
+            Door-to-Needle Time: <span id="dtnValue" style="font-size:18px">-- นาที</span>
+          </div>
+        </div>
+
+        <!-- STEMI Form -->
+        <div id="ftFormSTEMI" style="display:none">
+          <hr class="divider">
+          <div class="section-title" style="color:#be123c">STEMI Fast Track</div>
+          <div class="form-row col2" style="margin-bottom:14px">
+            <div class="form-group" style="margin:0"><label class="form-label">เวลา EKG</label><input type="datetime-local" id="m_ekg" class="form-control"></div>
+            <div class="form-group" style="margin:0"><label class="form-label">เวลา Consult PCC</label><input type="datetime-local" id="m_pccConsult" class="form-control"></div>
+          </div>
+          <div class="form-row col2">
+            <div class="form-group" style="margin:0"><label class="form-label">เวลา PCC รับ</label><input type="datetime-local" id="m_pccAccept" class="form-control"></div>
+            <div class="form-group" style="margin:0"><label class="form-label">โรงพยาบาล Cath Lab</label><input type="text" id="m_cathLab" class="form-control" placeholder="ชื่อโรงพยาบาล"></div>
+          </div>
+        </div>
+
+        <!-- Sepsis Form -->
+        <div id="ftFormSepsis" style="display:none">
+          <hr class="divider">
+          <div class="section-title" style="color:#15803d">Sepsis Fast Track</div>
+          <div class="form-row col2" style="margin-bottom:14px">
+            <div class="form-group" style="margin:0"><label class="form-label">คะแนน SOS Score (0-10)</label><input type="number" id="m_sos" class="form-control" min="0" max="10"></div>
+          </div>
+          <div class="form-row col2" style="margin-bottom:14px">
+            <div class="form-group" style="margin:0"><label class="form-label">เวลา Diagnosis</label><input type="datetime-local" id="m_sepsisDate" class="form-control" oninput="calcSepsisATB()"></div>
+            <div class="form-group" style="margin:0"><label class="form-label">เวลาให้ Antibiotic</label><input type="datetime-local" id="m_atbTime" class="form-control" oninput="calcSepsisATB()"></div>
+          </div>
+          <div id="sepsisATBBox" class="calc-box" style="display:none;margin-top:8px">
+            Diagnosis-to-ATB Time: <span id="sepsisATBValue" style="font-size:18px">-- นาที</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: DISPOSITION -->
+      <div id="modalTabDisposition" class="tab-panel">
+        <div class="form-group">
+          <label class="form-label">สถานะการจำหน่าย</label>
+          <div class="dispo-grid" id="dispoGrid">
+            <button class="dispo-btn" onclick="selectDispo('Discharge',this)">Discharge</button>
+            <button class="dispo-btn" onclick="selectDispo('Admit ER',this)">Admit ER</button>
+            <button class="dispo-btn" onclick="selectDispo('Admit Ward',this)">Admit Ward</button>
+            <button class="dispo-btn" onclick="selectDispo('Refer Out',this)">Refer Out</button>
+            <button class="dispo-btn" onclick="selectDispo('Refer OPD Case',this)">Refer OPD Case</button>
+            <button class="dispo-btn" onclick="selectDispo('EMS Pass',this)">EMS Pass</button>
+            <button class="dispo-btn" onclick="selectDispo('Dead',this)">Dead</button>
+            <button class="dispo-btn" onclick="selectDispo('Advice',this)">Advice</button>
+            <button class="dispo-btn" onclick="selectDispo('ส่งตรวจ OPD',this)">ส่งตรวจ OPD</button>
+            <button class="dispo-btn" onclick="selectDispo('เรียกไม่พบ',this)">เรียกไม่พบ</button>
+            <button class="dispo-btn" onclick="selectDispo('ปฏิเสธการรักษา',this)">ปฏิเสธการรักษา</button>
+          </div>
+        </div>
+        <div id="admitWardBox" style="display:none;margin-top:12px">
+          <div class="form-group" style="margin:0"><label class="form-label">Ward ที่ Admit</label>
+            <select id="m_admitWard" class="form-control" style="max-width:300px">
+              <option value="">-- เลือก Ward --</option>
+              <option>Ward ชาย</option><option>Ward หญิง</option><option>Ward สามัญ ชั้น 3</option><option>Ward พิเศษ</option><option>Ward ห้องคลอด</option><option>Ward ICU</option><option>ห้องผ่าตัด</option>
+            </select>
+          </div>
+        </div>
+        <div id="referDestBox" style="display:none;margin-top:12px">
+          <div class="form-group" style="margin:0"><label class="form-label">โรงพยาบาลปลายทาง Refer <span class="req">*</span></label><input type="text" id="m_referDest" class="form-control" style="max-width:380px" placeholder="ชื่อโรงพยาบาลปลายทาง"></div>
+        </div>
+        <div style="margin-top:14px">
+          <div class="form-group">
+            <label class="form-label">วันที่-เวลาจำหน่าย / ออกจาก ER</label>
+            <div class="stamp-group" style="max-width:400px">
+              <input type="datetime-local" id="m_dischargeTime" class="form-control" oninput="checkAdmitLate()">
+              <button type="button" class="stamp-btn" onclick="stampNow('m_dischargeTime');checkAdmitLate()">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                ตอนนี้
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="admitLateBox" style="display:none;margin-top:4px">
+          <div style="font-size:13px;font-weight:700;color:#92400E;margin-bottom:8px">ระยะเวลาอยู่ใน ER เกิน 2 ชั่วโมง — กรุณาระบุสาเหตุ Admit ล่าช้า</div>
+          <select id="m_lateReason" class="form-control" style="max-width:440px">
+            <option value="">-- เลือกสาเหตุ --</option>
+            <option>อยู่ในเวลาที่ Ward ไม่มีเวร</option>
+            <option>Ward เตียงเต็ม</option>
+            <option>Ward ไม่พร้อมรับเวร</option>
+            <option>รอผลเลือด</option>
+            <option>Ward ไม่พร้อมรับย้าย</option>
+            <option>Admit ห้องแยก ER</option>
+            <option>ทำหัตถการเพิ่มเติม</option>
+            <option>ผู้ป่วยอาการไม่คงที่</option>
+            <option>รอดูอาการ สังเกต</option>
+            <option>ตรวจรักษาลาช้า</option>
+            <option>ทำหัตถการลาช้า</option>
+            <option>ประสาน EGD</option>
+            <option>ประสาน HD</option>
+            <option>ประสาน Refer</option>
+            <option>รอผล Lab</option>
+            <option>รอผล Swab</option>
+            <option>รอผล CT</option>
+            <option>รับจาก OPD</option>
+            <option>รอ Consult แพทย์เฉพาะทาง</option>
+            <option>ward แจ้งรอย้ายเลือง</option>
+            <option>อื่นๆ</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="savePatientUpdate()">
+        <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg>
+        บันทึกข้อมูล
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CONFIG & STATE
+// ============================================================
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbzqT-zKyt8jrKzviHgTm76jShpQnNqZpmlS2tWLYMWmgtX9HdeNsWOgUo0icwaC7uHQhA/exec';
+
+// HEADERS — ลำดับคอลัมน์ต้องตรงกับ Code.gs ทุกตัว (41 คอลัมน์)
+const HEADERS = [
+  'rowId','timestamp','visitDate','shift','hn','name','gender','age',
+  'triageLevel','arrivalBy','sendTo','isTrauma','traumaCause','fastTrackType',
+  'gcsScore','injuredSystems','procedures','bloodTransfusion','bloodRequestTime',
+  'bloodGivenTime','referTime','destHospitalAcceptTime','nihssScore',
+  'strokeActivateTime','strokeCTTime','strokeConsultTime','rtpaGiven','rtpaTime',
+  'strokeAdmitTime','ekgTime','pccConsultTime','pccAcceptTime','cathLabHospital',
+  'sosScore','sepsisDialogTime','antibioticTime','disposition','admitWard',
+  'referDestination','lateAdmitReason','dischargeTime'
+];
+
+const USERS = {
+  admin:  { pass:'admin1234',  role:'admin' },
+  nurse:  { pass:'nurse1234',  role:'nurse' },
+  doctor: { pass:'doctor1234', role:'doctor' },
+  viewer: { pass:'view1234',   role:'viewer' }
+};
+
+let currentUser = null;
+let selectedTriageLevel = '';
+let selectedModalTriage = '';
+let selectedDispo = '';
+let allPatients = [];      // all records from sheet
+let editingRowId = null;
+let publicInterval = null;
+let chartVolumeInst = null;
+let chartERvsOPDInst = null;
+let chartFTInst = null;
+
+function initApp() {
+  initTriage();
+  loadAllData();
+  navigate('triage');
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item, .nav-sub-item').forEach(n => n.classList.remove('active'));
+
+  const el = document.getElementById(page + 'Page');
+  if (el) el.classList.add('active');
+
+  const navEl = document.querySelector(`[data-page="${page}"]`);
+  if (navEl) navEl.classList.add('active');
+
+  if (page === 'ernurse') loadERNurse();
+  if (page === 'public') startPublicDisplay();
+  else stopPublicDisplay();
+  if (page === 'dashboard') { initDashboardDates(); loadDashboard(); }
+  if (page === 'search') { loadAllData(); renderSearchTable(allPatients); }
+  if (page.startsWith('analytics')) {
+    document.getElementById('analyticsNav').classList.add('open');
+    document.getElementById('analyticsSub').classList.add('open');
+    initAnalyticsDates();
+    if (page === 'analytics-volume') loadVolumeAnalytics();
+    if (page === 'analytics-triage') loadTriageAnalytics();
+    if (page === 'analytics-fasttrack') loadFastTrackAnalytics();
+    if (page === 'analytics-admit') loadAdmitAnalytics();
+  }
+}
+
+function toggleAnalyticsMenu() {
+  const nav = document.getElementById('analyticsNav');
+  const sub = document.getElementById('analyticsSub');
+  nav.classList.toggle('open');
+  sub.classList.toggle('open');
+}
+
+// ============================================================
+// API CALLS
+// ============================================================
+async function apiGet(params) {
+  try {
+    const url = GAS_URL + '?' + new URLSearchParams(params);
+    const res = await fetch(url);
+    const data = await res.json();
+    return data;
+  } catch(e) {
+    console.warn('API GET failed, using local data', e);
+    return { success: false, data: [] };
+  }
+}
+
+async function apiPost(body) {
+  try {
+    const res = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    return data;
+  } catch(e) {
+    console.warn('API POST failed', e);
+    return { success: false };
+  }
+}
+
+async function loadAllData() {
+  const res = await apiGet({ action: 'getAllData' });
+  if (res.success && res.data) {
+    allPatients = res.data;
+  }
+}
+
+// ============================================================
+// TRIAGE PAGE
+// ============================================================
+function initTriage() {
+  const now = new Date();
+  // Thailand UTC+7 always
+  const thOffset = 7 * 60;
+  const thTime = new Date(now.getTime() + (thOffset - (-now.getTimezoneOffset())) * 60000);
+  // Format as YYYY-MM-DDTHH:mm in 24H
+  const pad = n => String(n).padStart(2,'0');
+  const thStr = thTime.getFullYear()+'-'+pad(thTime.getMonth()+1)+'-'+pad(thTime.getDate())+'T'+pad(thTime.getHours())+':'+pad(thTime.getMinutes());
+  document.getElementById('t_datetime').value = thStr;
+  document.getElementById('t_shift').value = getShift(now);
+  setInterval(() => {
+    const n = new Date();
+    document.getElementById('t_shift').value = getShift(n);
+  }, 60000);
+}
+
+function getShift(dt) {
+  const h = dt.getHours(), m = dt.getMinutes();
+  const t = h*60+m;
+  if (t >= 30 && t < 510) return 'เวรดึก';
+  if (t >= 510 && t < 990) return 'เวรเช้า';
+  return 'เวรบ่าย';
+}
+
+function autoDetectGender() {
+  const name = document.getElementById('t_name').value;
+  document.getElementById('t_gender').value = detectGender(name);
+}
+function autoDetectGenderModal() {
+  const name = document.getElementById('m_name').value;
+  document.getElementById('m_gender').value = detectGender(name);
+}
+function detectGender(name) {
+  if (/^(นาย|เด็กชาย|Mr\.)/.test(name)) return 'ชาย';
+  if (/^(นาง|นางสาว|เด็กหญิง|Mrs\.|Ms\.)/.test(name)) return 'หญิง';
+  return '';
+}
+
+function selectTriage(level, btn) {
+  selectedTriageLevel = level;
+  document.querySelectorAll('#triageBtns .triage-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+function selectTriageModal(level, btn) {
+  selectedModalTriage = level;
+  document.querySelectorAll('#modalTriageBtns .triage-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+
+function toggleTrauma() {
+  const checked = document.getElementById('t_isTrauma').checked;
+  document.getElementById('traumaCauseBox').style.display = checked ? 'block' : 'none';
+}
+function toggleTraumaModal() {
+  const val = document.getElementById('m_isTrauma').value;
+  document.getElementById('m_traumaCauseBox').style.display = val === 'true' ? 'block' : 'none';
+}
+
+async function saveTriage() {
+  const hn = document.getElementById('t_hn').value.trim();
+  const name = document.getElementById('t_name').value.trim();
+  const age = document.getElementById('t_age').value;
+  const isTrauma = document.getElementById('t_isTrauma').checked;
+  const traumaCause = document.getElementById('t_traumaCause').value;
+
+  if (!hn) { showToast('กรุณากรอก HN', 'error'); document.getElementById('t_hn').classList.add('invalid'); return; }
+  if (!name) { showToast('กรุณากรอกชื่อ-นามสกุล', 'error'); return; }
+  if (!age) { showToast('กรุณากรอกอายุ', 'error'); return; }
+  if (!selectedTriageLevel) { showToast('กรุณาเลือกระดับความรุนแรง ESI', 'error'); return; }
+  if (isTrauma && !traumaCause) { showToast('กรุณาเลือกสาเหตุการบาดเจ็บ', 'error'); return; }
+
+  document.getElementById('t_hn').classList.remove('invalid');
+
+  const sendTo = document.querySelector('input[name="t_sendTo"]:checked').value;
+  const rowId = 'ER_' + Date.now() + '_' + Math.random().toString(36).slice(2,7);
+  const visitDate = document.getElementById('t_datetime').value;
+
+  const data = {
+    rowId, visitDate,
+    shift: getShift(new Date(visitDate)),
+    hn, name,
+    gender: document.getElementById('t_gender').value,
+    age: parseInt(age),
+    triageLevel: selectedTriageLevel,
+    arrivalBy: document.getElementById('t_arrival').value,
+    isTrauma: isTrauma.toString(),
+    traumaCause: isTrauma ? traumaCause : '',
+    sendTo,
+    timestamp: new Date().toISOString()
+  };
+
+  // Save locally first
+  allPatients.unshift(data);
+
+  // Try API
+  const result = await apiPost({ action: 'saveTriage', data });
+
+  showToast('บันทึกข้อมูล Triage สำเร็จ', 'success');
+  resetTriageForm();
+}
+
+function resetTriageForm() {
+  document.getElementById('t_hn').value = '';
+  document.getElementById('t_name').value = '';
+  document.getElementById('t_age').value = '';
+  document.getElementById('t_gender').value = '';
+  document.getElementById('t_arrival').value = 'มาเอง';
+  document.getElementById('t_isTrauma').checked = false;
+  document.getElementById('traumaCauseBox').style.display = 'none';
+  document.getElementById('t_traumaCause').value = '';
+  document.querySelectorAll('input[name="t_sendTo"]')[0].checked = true;
+  selectedTriageLevel = '';
+  document.querySelectorAll('#triageBtns .triage-btn').forEach(b => b.classList.remove('selected'));
+  initTriage();
+}
+
+// ============================================================
+// ER NURSE PAGE
+// ============================================================
+function loadERNurse() {
+  const activePatients = getActivePatients();
+  document.getElementById('erPatientCount').textContent = activePatients.length + ' ราย';
+  renderERPatients(activePatients);
+}
+
+function getActivePatients() {
+  return allPatients.filter(p => p.sendTo === 'ER' && !p.disposition);
+}
+
+function filterERPatients() {
+  const q = document.getElementById('erSearch').value.toLowerCase();
+  const level = document.getElementById('erFilterLevel').value;
+  let patients = getActivePatients();
+  if (q) patients = patients.filter(p => p.name?.toLowerCase().includes(q) || p.hn?.includes(q));
+  if (level) patients = patients.filter(p => p.triageLevel === level);
+  renderERPatients(patients);
+}
+
+function renderERPatients(patients) {
+  const container = document.getElementById('erPatientList');
+  if (!patients.length) {
+    container.innerHTML = '<div class="empty-state"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><p>ไม่มีผู้ป่วยใน ER ขณะนี้</p></div>';
+    return;
+  }
+  container.innerHTML = patients.map(p => {
+    const los = p.visitDate ? Math.round((Date.now() - new Date(p.visitDate).getTime()) / 60000) : 0;
+    const overtime = los > 120;
+    return `
+      <div class="patient-card" onclick="openPatientModal('${p.rowId}')">
+        <div class="patient-card-header">
+          <span class="badge badge-${getTriageBadgeClass(p.triageLevel)}">${p.triageLevel||'-'}</span>
+          <div class="patient-info" style="margin-left:10px">
+            <div class="patient-name">${p.name||'-'}</div>
+            <div class="patient-meta">HN: ${p.hn||'-'} | อายุ ${p.age||'-'} ปี | ${p.gender||'-'} | ${p.arrivalBy||'-'}</div>
+            ${p.fastTrackType ? `<span class="badge ft-${p.fastTrackType.toLowerCase()}" style="margin-top:4px">${p.fastTrackType} Fast Track</span>` : ''}
+          </div>
+          <div class="patient-actions">
+            <span class="time-badge ${overtime?'overtime':''}">${los >= 60 ? Math.floor(los/60)+'ชม. '+(los%60)+'น.' : los+'น.'}</span>
+            <button class="btn btn-primary btn-sm">แก้ไข</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function getTriageBadgeClass(level) {
+  const map = { 'Resuscitation':'resus','Emergency':'emergency','Urgent':'urgent','Semi Urgent':'semiurgent','Non Urgent':'nonurgent' };
+  return map[level]||'gray';
+}
+
+// ============================================================
+// PATIENT MODAL
+// ============================================================
+function openPatientModal(rowId) {
+  const p = allPatients.find(x => x.rowId === rowId);
+  if (!p) return;
+  editingRowId = rowId;
+
+  document.getElementById('modalTitle').textContent = 'แก้ไขข้อมูลผู้ป่วย: ' + (p.name||'');
+  document.getElementById('m_rowId').value = rowId;
+  document.getElementById('m_hn').value = p.hn||'';
+  document.getElementById('m_name').value = p.name||'';
+  document.getElementById('m_gender').value = p.gender||'';
+  document.getElementById('m_age').value = p.age||'';
+  document.getElementById('m_shift').value = p.shift||'';
+  document.getElementById('m_arrival').value = p.arrivalBy||'มาเอง';
+  document.getElementById('m_datetime').value = p.visitDate||'';
+  document.getElementById('m_isTrauma').value = p.isTrauma||'false';
+  document.getElementById('m_traumaCause').value = p.traumaCause||'';
+  toggleTraumaModal();
+
+  // Set triage level
+  selectedModalTriage = p.triageLevel||'';
+  document.querySelectorAll('#modalTriageBtns .triage-btn').forEach(b => {
+    b.classList.toggle('selected', b.textContent.trim() === selectedModalTriage);
+  });
+
+  // Fast track
+  const ft = p.fastTrackType||'';
+  document.querySelectorAll('input[name="m_ft"]').forEach(r => r.checked = (r.value === ft));
+  switchFTForm(ft);
+
+  if (ft === 'Trauma') {
+    document.getElementById('m_gcs').value = p.gcsScore||'';
+    ['ortho','cardio','sx','respi','neuro','other'].forEach(s => {
+      document.getElementById('sys_'+s).checked = p.injuredSystems?.includes(s.charAt(0).toUpperCase()+s.slice(1))||false;
+    });
+    ['ct','ett','icd','fast','cpr'].forEach(s => {
+      document.getElementById('proc_'+s).checked = p.procedures?.includes(s.toUpperCase())||false;
+    });
+    document.getElementById('m_bloodTrans').checked = p.bloodTransfusion==='true';
+    toggleBloodFields();
+    document.getElementById('m_bloodReq').value = p.bloodRequestTime||'';
+    document.getElementById('m_bloodGiven').value = p.bloodGivenTime||'';
+    document.getElementById('m_referTime').value = p.referTime||'';
+    document.getElementById('m_destAccept').value = p.destHospitalAcceptTime||'';
+  }
+  if (ft === 'Stroke') {
+    document.getElementById('m_nihss').value = p.nihssScore||'';
+    document.getElementById('m_strokeActivate').value = p.strokeActivateTime||'';
+    document.getElementById('m_strokeCT').value = p.strokeCTTime||'';
+    document.getElementById('m_strokeConsult').value = p.strokeConsultTime||'';
+    document.getElementById('m_rtpaTime').value = p.rtpaTime||'';
+    document.getElementById('m_strokeAdmit').value = p.strokeAdmitTime||'';
+    const rtpa = p.rtpaGiven||'ไม่ให้';
+    document.querySelectorAll('input[name="m_rtpa"]').forEach(r => r.checked = (r.value===rtpa));
+    toggleRtpaField();
+    calcDTN();
+  }
+  if (ft === 'STEMI') {
+    document.getElementById('m_ekg').value = p.ekgTime||'';
+    document.getElementById('m_pccConsult').value = p.pccConsultTime||'';
+    document.getElementById('m_pccAccept').value = p.pccAcceptTime||'';
+    document.getElementById('m_cathLab').value = p.cathLabHospital||'';
+  }
+  if (ft === 'Sepsis') {
+    document.getElementById('m_sos').value = p.sosScore||'';
+    document.getElementById('m_sepsisDate').value = p.sepsisDialogTime||'';
+    document.getElementById('m_atbTime').value = p.antibioticTime||'';
+    calcSepsisATB();
+  }
+
+  // Disposition
+  selectedDispo = p.disposition||'';
+  document.querySelectorAll('.dispo-btn').forEach(b => b.classList.toggle('selected', b.textContent.trim()===selectedDispo));
+  showDispoExtra(selectedDispo);
+  document.getElementById('m_admitWard').value = p.admitWard||'';
+  document.getElementById('m_referDest').value = p.referDestination||'';
+  document.getElementById('m_dischargeTime').value = p.dischargeTime||'';
+  document.getElementById('m_lateReason').value = p.lateAdmitReason||'';
+  checkAdmitLate();
+
+  // Reset tabs
+  switchModalTab('info', document.querySelector('.modal-body .tab-btn'));
+  document.getElementById('patientModal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('patientModal').classList.remove('open');
+  editingRowId = null;
+}
+
+function switchModalTab(tab, btn) {
+  document.querySelectorAll('.modal-body .tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.modal-body .tab-panel').forEach(p => p.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  document.getElementById('modalTab'+tab.charAt(0).toUpperCase()+tab.slice(1)).classList.add('active');
+}
+
+function switchFTForm(type) {
+  ['Trauma','Stroke','STEMI','Sepsis'].forEach(t => {
+    document.getElementById('ftForm'+t).style.display = (t===type) ? 'block' : 'none';
+  });
+}
+
+function toggleBloodFields() {
+  const show = document.getElementById('m_bloodTrans').checked;
+  document.getElementById('bloodFieldsBox').style.display = show ? 'block' : 'none';
+}
+
+function toggleRtpaField() {
+  const val = document.querySelector('input[name="m_rtpa"]:checked')?.value;
+  const box = document.getElementById('rtpaTimeBox');
+  if(box) box.style.display = val==='ให้' ? 'block' : 'none';
+  const dtnBox = document.getElementById('dtnBox');
+  if(dtnBox) dtnBox.style.display = val==='ให้' ? 'flex' : 'none';
+}
+
+function calcDTN() {
+  const arrival = document.getElementById('m_datetime').value;
+  const rtpa = document.getElementById('m_rtpaTime').value;
+  if (!arrival || !rtpa) return;
+  const diff = Math.round((new Date(rtpa) - new Date(arrival)) / 60000);
+  document.getElementById('dtnValue').textContent = diff + ' นาที';
+  document.getElementById('dtnBox').style.display = 'flex';
+}
+
+function calcSepsisATB() {
+  const diag = document.getElementById('m_sepsisDate').value;
+  const atb = document.getElementById('m_atbTime').value;
+  if (!diag || !atb) return;
+  const diff = Math.round((new Date(atb) - new Date(diag)) / 60000);
+  document.getElementById('sepsisATBValue').textContent = diff + ' นาที';
+  document.getElementById('sepsisATBBox').style.display = 'flex';
+}
+
+function selectDispo(val, btn) {
+  selectedDispo = val;
+  document.querySelectorAll('.dispo-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  showDispoExtra(val);
+}
+
+function showDispoExtra(val) {
+  document.getElementById('admitWardBox').style.display = (val==='Admit Ward') ? 'block' : 'none';
+  document.getElementById('referDestBox').style.display = (val==='Refer Out') ? 'block' : 'none';
+}
+
+function checkAdmitLate() {
+  const arrival = document.getElementById('m_datetime').value;
+  const discharge = document.getElementById('m_dischargeTime').value;
+  const box = document.getElementById('admitLateBox');
+  if (!arrival || !discharge) { box.style.display='none'; return; }
+  const diff = (new Date(discharge) - new Date(arrival)) / 3600000;
+  const isAdmit = ['Admit Ward','Admit ER'].includes(selectedDispo);
+  box.style.display = (diff > 2 && isAdmit) ? 'block' : 'none';
+}
+
+async function savePatientUpdate() {
+  if (!editingRowId) return;
+  const idx = allPatients.findIndex(p => p.rowId === editingRowId);
+  if (idx < 0) return;
+
+  const ft = document.querySelector('input[name="m_ft"]:checked')?.value || '';
+  const systems = ['Ortho','Cardio','Sx','Respi','Neuro','Other'].filter(s => document.getElementById('sys_'+s.toLowerCase())?.checked);
+  const procs = ['CT','ETT','ICD','FAST','CPR'].filter(s => document.getElementById('proc_'+s.toLowerCase())?.checked);
+
+  const updated = {
+    ...allPatients[idx],
+    hn: document.getElementById('m_hn').value,
+    name: document.getElementById('m_name').value,
+    gender: document.getElementById('m_gender').value,
+    age: document.getElementById('m_age').value,
+    arrivalBy: document.getElementById('m_arrival').value,
+    triageLevel: selectedModalTriage,
+    visitDate: document.getElementById('m_datetime').value,
+    isTrauma: document.getElementById('m_isTrauma').value,
+    traumaCause: document.getElementById('m_traumaCause').value,
+    fastTrackType: ft,
+    gcsScore: document.getElementById('m_gcs')?.value||'',
+    injuredSystems: systems.join(','),
+    procedures: procs.join(','),
+    bloodTransfusion: document.getElementById('m_bloodTrans')?.checked ? 'true':'false',
+    bloodRequestTime: document.getElementById('m_bloodReq')?.value||'',
+    bloodGivenTime: document.getElementById('m_bloodGiven')?.value||'',
+    referTime: document.getElementById('m_referTime')?.value||'',
+    destHospitalAcceptTime: document.getElementById('m_destAccept')?.value||'',
+    nihssScore: document.getElementById('m_nihss')?.value||'',
+    strokeActivateTime: document.getElementById('m_strokeActivate')?.value||'',
+    strokeCTTime: document.getElementById('m_strokeCT')?.value||'',
+    strokeConsultTime: document.getElementById('m_strokeConsult')?.value||'',
+    rtpaGiven: document.querySelector('input[name="m_rtpa"]:checked')?.value||'ไม่ให้',
+    rtpaTime: document.getElementById('m_rtpaTime')?.value||'',
+    strokeAdmitTime: document.getElementById('m_strokeAdmit')?.value||'',
+    ekgTime: document.getElementById('m_ekg')?.value||'',
+    pccConsultTime: document.getElementById('m_pccConsult')?.value||'',
+    pccAcceptTime: document.getElementById('m_pccAccept')?.value||'',
+    cathLabHospital: document.getElementById('m_cathLab')?.value||'',
+    sosScore: document.getElementById('m_sos')?.value||'',
+    sepsisDialogTime: document.getElementById('m_sepsisDate')?.value||'',
+    antibioticTime: document.getElementById('m_atbTime')?.value||'',
+    disposition: selectedDispo,
+    admitWard: document.getElementById('m_admitWard')?.value||'',
+    referDestination: document.getElementById('m_referDest')?.value||'',
+    dischargeTime: document.getElementById('m_dischargeTime')?.value||'',
+    lateAdmitReason: document.getElementById('m_lateReason')?.value||''
+  };
+
+  allPatients[idx] = updated;
+  await apiPost({ action: 'updatePatient', rowId: editingRowId, data: updated });
+
+  showToast('บันทึกข้อมูลสำเร็จ', 'success');
+  closeModal();
+  loadERNurse();
+}
+
+// ============================================================
+// PUBLIC DISPLAY
+// ============================================================
+function startPublicDisplay() {
+  renderPublicDisplay();
+  publicInterval = setInterval(renderPublicDisplay, 20000);
+  setInterval(updatePublicClock, 1000);
+}
+function stopPublicDisplay() {
+  if (publicInterval) { clearInterval(publicInterval); publicInterval = null; }
+}
+function updatePublicClock() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+  const el = document.getElementById('publicClock');
+  if (el) el.textContent = hh+':'+mm;
+}
+function renderPublicDisplay() {
+  const active = getActivePatients();
+  const counts = { Resuscitation:0, Emergency:0, Urgent:0, 'Semi Urgent':0, 'Non Urgent':0 };
+  active.forEach(p => { if(counts[p.triageLevel]!==undefined) counts[p.triageLevel]++; });
+
+  document.getElementById('pub_resus').textContent = counts['Resuscitation'];
+  document.getElementById('pub_emergency').textContent = counts['Emergency'];
+  document.getElementById('pub_urgent').textContent = counts['Urgent'];
+  document.getElementById('pub_semiurgent').textContent = counts['Semi Urgent'];
+  document.getElementById('pub_nonurgent').textContent = counts['Non Urgent'];
+
+  const hasCritical = active.some(p => p.triageLevel==='Resuscitation' || (p.fastTrackType && p.fastTrackType !== ''));
+  document.getElementById('publicAlertBanner').classList.toggle('show', hasCritical);
+
+  const now = new Date();
+  const sub = document.getElementById('publicClockSub');
+  if (sub) sub.textContent = 'อัปเดตล่าสุด: ' + String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+':'+String(now.getSeconds()).padStart(2,'0');
+
+  const list = document.getElementById('publicPatientList');
+  if (!active.length) {
+    list.innerHTML = '<div class="empty-state"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><p>ไม่มีผู้ป่วยในขณะนี้</p></div>';
+    return;
+  }
+  list.innerHTML = `<table style="width:100%;border-collapse:collapse">
+    <thead><tr>
+      <th style="padding:10px 12px;font-size:12px;font-weight:700;color:var(--gray-500);text-align:left;border-bottom:2px solid var(--gray-200)">ชื่อผู้ป่วย (ปกปิดบางส่วน)</th>
+      <th style="padding:10px 12px;font-size:12px;font-weight:700;color:var(--gray-500);text-align:left;border-bottom:2px solid var(--gray-200)">ระดับความรุนแรง</th>
+      <th style="padding:10px 12px;font-size:12px;font-weight:700;color:var(--gray-500);text-align:left;border-bottom:2px solid var(--gray-200)">สถานะ</th>
+    </tr></thead>
+    <tbody>
+    ${active.map(p => {
+      const parts = (p.name||'').split(' ');
+      const masked = parts.map((w,i) => i===0 ? w.slice(0,3)+'***' : w.slice(0,3)+'***').join(' ');
+      return `<tr>
+        <td style="padding:11px 12px;font-size:14px;border-bottom:1px solid var(--gray-100)">${masked}</td>
+        <td style="padding:11px 12px;border-bottom:1px solid var(--gray-100)"><span class="badge badge-${getTriageBadgeClass(p.triageLevel)}">${p.triageLevel||'-'}</span></td>
+        <td style="padding:11px 12px;font-size:13px;color:var(--gray-600);border-bottom:1px solid var(--gray-100)">กำลังรับการรักษา</td>
+      </tr>`;
+    }).join('')}
+    </tbody></table>`;
+}
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+function initDashboardDates() {
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('db_date').value = today;
+}
+
+function clearDashboardFilter() {
+  document.getElementById('db_date').value = '';
+  document.getElementById('db_shift').value = '';
+  loadDashboard();
+}
+
+function loadDashboard() {
+  const dateFilter = document.getElementById('db_date').value;
+  const shiftFilter = document.getElementById('db_shift').value;
+
+  // --- ผู้ป่วย ER ทั้งหมด (ไม่กรองวันที่/เวร — ใช้หาผู้ป่วย "รับมา")
+  const allER = allPatients.filter(p => p.sendTo === 'ER');
+
+  // --- "ใหม่": คัดกรองภายในวันและเวรที่เลือก
+  let newPts = allER;
+  if (dateFilter) newPts = newPts.filter(p => (p.visitDate||'').startsWith(dateFilter));
+  if (shiftFilter) newPts = newPts.filter(p => p.shift === shiftFilter);
+
+  // --- "รับมา": คัดกรองจากวัน/เวรอื่น แต่ยังอยู่ใน ER (ไม่มี disposition)
+  // = ผู้ป่วยที่ไม่ได้อยู่ใน newPts แต่ยังไม่จำหน่าย
+  const newIds = new Set(newPts.map(p => p.rowId));
+  const carryOver = allER.filter(p => !newIds.has(p.rowId) && !p.disposition);
+
+  // --- ภาระงานทั้งหมด = ใหม่ + รับมา
+  const data = [...newPts, ...carryOver];
+  const total = data.length;
+  const newCount = newPts.length;
+  const carryCount = carryOver.length;
+
+  // Trauma / Non-Trauma (เฉพาะ data = ภาระงานทั้งหมด)
+  const trauma = data.filter(p => p.isTrauma === 'true').length;
+  const nonTrauma = total - trauma;
+
+  // KPI cards
+  document.getElementById('db_total').textContent = total;
+  document.getElementById('db_total_sub').textContent = 'ใหม่: ' + newCount + ' | รับมา: ' + carryCount;
+  document.getElementById('db_er').textContent = newPts.filter(p => p.sendTo==='ER').length;
+  const opdCount = allPatients.filter(p => p.sendTo==='OPD'
+    && (dateFilter ? (p.visitDate||'').startsWith(dateFilter) : true)
+    && (shiftFilter ? p.shift===shiftFilter : true)).length;
+  document.getElementById('db_er_sub').textContent = 'OPD: ' + opdCount + ' ราย';
+  document.getElementById('db_trauma').textContent = trauma;
+  document.getElementById('db_trauma_sub').textContent = 'Non-Trauma: ' + nonTrauma + ' ราย';
+
+  // --- Triage levels (= ภาระงานทั้งหมด → รวม = total)
+  const levels = ['Resuscitation','Emergency','Urgent','Semi Urgent','Non Urgent'];
+  const levelColors = {
+    Resuscitation:'var(--triage-resus)', Emergency:'var(--triage-emergency)',
+    Urgent:'var(--triage-urgent)', 'Semi Urgent':'var(--triage-semiurgent)', 'Non Urgent':'var(--triage-nonurgent)'
+  };
+  const triageTotal = data.length;
+  document.getElementById('db_triageLevels').innerHTML = levels.map(l => {
+    const cnt = data.filter(p => p.triageLevel===l).length;
+    const pct = triageTotal ? Math.round(cnt/triageTotal*100) : 0;
+    return `<div class="stat-row">
+      <span class="stat-label"><span class="stat-dot" style="background:${levelColors[l]}"></span>${l}</span>
+      <span class="stat-val">${cnt} ราย <span style="font-size:11px;color:var(--gray-500);font-weight:400">(${pct}%)</span></span>
+    </div>`;
+  }).join('') + `<div class="stat-row" style="border-top:2px solid var(--gray-200);margin-top:4px;padding-top:8px">
+    <span class="stat-label" style="font-weight:700">รวม</span><span class="stat-val" style="color:var(--primary)">${triageTotal} ราย</span></div>`;
+
+  // --- Transport (= ภาระงานทั้งหมด → รวม = total)
+  const transMap = {};
+  data.forEach(p => { const k=p.arrivalBy||'ไม่ระบุ'; transMap[k]=(transMap[k]||0)+1; });
+  document.getElementById('db_transport').innerHTML = Object.entries(transMap).map(([k,v]) =>
+    `<div class="stat-row"><span class="stat-label">${k}</span><span class="stat-val">${v} ราย</span></div>`
+  ).join('') + `<div class="stat-row" style="border-top:2px solid var(--gray-200);margin-top:4px;padding-top:8px">
+    <span class="stat-label" style="font-weight:700">รวม</span><span class="stat-val" style="color:var(--primary)">${total} ราย</span></div>`;
+
+  // --- Fast Track (เฉพาะผู้ป่วยใหม่ในเวร)
+  const ftTypes = ['Trauma','Stroke','STEMI','Sepsis'];
+  const ftTotal = newPts.filter(p => p.fastTrackType).length;
+  document.getElementById('db_fasttrack').innerHTML = ftTypes.map(t => {
+    const cnt = newPts.filter(p => p.fastTrackType===t).length;
+    return `<div class="stat-row"><span class="stat-label"><span class="badge ft-${t.toLowerCase()}" style="font-size:11px">${t}</span></span><span class="stat-val">${cnt} ราย</span></div>`;
+  }).join('') + `<div class="stat-row" style="border-top:2px solid var(--gray-200);margin-top:4px;padding-top:8px">
+    <span class="stat-label" style="font-weight:700">รวม Fast Track</span><span class="stat-val" style="color:#DB2777">${ftTotal} ราย</span></div>`;
+
+  // --- Disposition (= ภาระงานทั้งหมด รวม = total)
+  // ถ้าไม่มีสถานะ → "ส่งต่อเวรถัดไป"
+  const dispoMap = {};
+  data.forEach(p => {
+    const k = p.disposition || 'ส่งต่อเวรถัดไป';
+    dispoMap[k] = (dispoMap[k]||0) + 1;
+  });
+  document.getElementById('db_disposition').innerHTML = Object.entries(dispoMap).map(([k,v]) => {
+    const isNext = k === 'ส่งต่อเวรถัดไป';
+    return `<div class="stat-row">
+      <span class="stat-label" style="${isNext?'color:var(--gray-400);font-style:italic':''}">
+        ${isNext ? '— '+k : k}
+      </span>
+      <span class="stat-val" style="${isNext?'color:var(--gray-400)':''}">${v} ราย</span>
+    </div>`;
+  }).join('') + `<div class="stat-row" style="border-top:2px solid var(--gray-200);margin-top:4px;padding-top:8px">
+    <span class="stat-label" style="font-weight:700">รวม</span><span class="stat-val" style="color:var(--primary)">${total} ราย</span></div>`;
+
+  // --- Admit Wards (เฉพาะผู้ป่วยที่มีสถานะ Admit Ward ภายในเวร = newPts)
+  const wardMap = {};
+  newPts.filter(p => p.disposition==='Admit Ward' && p.admitWard).forEach(p => {
+    const k=p.admitWard; wardMap[k]=(wardMap[k]||0)+1;
+  });
+  const wardTotal = Object.values(wardMap).reduce((a,b)=>a+b,0);
+  document.getElementById('db_wards').innerHTML = Object.entries(wardMap).length
+    ? Object.entries(wardMap).map(([k,v]) =>
+        `<div class="stat-row"><span class="stat-label">${k}</span><span class="stat-val">${v} ราย</span></div>`
+      ).join('') + `<div class="stat-row" style="border-top:2px solid var(--gray-200);margin-top:4px;padding-top:8px">
+        <span class="stat-label" style="font-weight:700">รวม Admit</span><span class="stat-val" style="color:var(--primary)">${wardTotal} ราย</span></div>`
+    : '<div style="color:var(--gray-500);font-size:13px;padding:8px 0">ไม่มีข้อมูล Admit Ward ในเวรนี้</div>';
+
+  // LOS groups
+  const losGroups = {'< 2 ชม.':0,'2-4 ชม.':0,'4-6 ชม.':0,'6-8 ชม.':0,'> 8 ชม.':0};
+  data.filter(p=>p.dischargeTime&&p.visitDate).forEach(p => {
+    const m = (new Date(p.dischargeTime)-new Date(p.visitDate))/60000;
+    if(m<120) losGroups['< 2 ชม.']++;
+    else if(m<240) losGroups['2-4 ชม.']++;
+    else if(m<360) losGroups['4-6 ชม.']++;
+    else if(m<480) losGroups['6-8 ชม.']++;
+    else losGroups['> 8 ชม.']++;
+  });
+  document.getElementById('db_los').innerHTML = Object.entries(losGroups).map(([k,v]) =>
+    `<div class="stat-row"><span class="stat-label">${k}</span><span class="stat-val">${v} ราย</span></div>`
+  ).join('');
+}
+
+// ============================================================
+// ANALYTICS: VOLUME
+// ============================================================
+function initAnalyticsDates() {
+  const to = new Date().toISOString().slice(0,10);
+  const from = new Date(Date.now()-30*24*3600*1000).toISOString().slice(0,10);
+  ['vol_from','vol_to','ot_from','ot_to','ft_from','ft_to','al_from','al_to'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && !el.value) el.value = id.endsWith('from') ? from : to;
+  });
+}
+
+function loadVolumeAnalytics() {
+  const from = document.getElementById('vol_from').value;
+  const to = document.getElementById('vol_to').value;
+  let data = allPatients;
+  if (from) data = data.filter(p => (p.visitDate||'') >= from);
+  if (to) data = data.filter(p => (p.visitDate||'').slice(0,10) <= to);
+
+  const er = data.filter(p => p.sendTo==='ER').length;
+  const opd = data.filter(p => p.sendTo==='OPD').length;
+  const trauma = data.filter(p => p.isTrauma==='true').length;
+  const non = data.length - trauma;
+  const ft = data.filter(p => p.fastTrackType).length;
+
+  document.getElementById('vol_total').textContent = data.length;
+  document.getElementById('vol_er_opd').textContent = er+' / '+opd;
+  document.getElementById('vol_trauma_non').textContent = trauma+' / '+non;
+  document.getElementById('vol_ft').textContent = ft;
+
+  // Build daily data
+  const dayMap = {};
+  const erMap = {};
+  const opdMap = {};
+  data.forEach(p => {
+    const d = (p.visitDate||'').slice(0,10);
+    if (!d) return;
+    dayMap[d]=(dayMap[d]||0)+1;
+    if(p.sendTo==='ER') erMap[d]=(erMap[d]||0)+1;
+    else opdMap[d]=(opdMap[d]||0)+1;
+  });
+  const days = Object.keys(dayMap).sort().slice(-30);
+  const labels = days.map(d => {
+    const dt = new Date(d);
+    return (dt.getDate())+' '+(dt.toLocaleString('th-TH',{month:'short'}));
+  });
+
+  if (chartVolumeInst) chartVolumeInst.destroy();
+  const ctx1 = document.getElementById('chartVolume').getContext('2d');
+  chartVolumeInst = new Chart(ctx1, {
+    type:'line',
+    data:{ labels, datasets:[{ label:'ผู้ป่วย', data:days.map(d=>dayMap[d]||0), borderColor:'#1A56DB', backgroundColor:'rgba(26,86,219,0.08)', tension:0.4, fill:true, pointRadius:4 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ y:{ beginAtZero:true, grid:{color:'rgba(0,0,0,0.05)'} }, x:{ grid:{display:false} } } }
+  });
+
+  if (chartERvsOPDInst) chartERvsOPDInst.destroy();
+  const ctx2 = document.getElementById('chartERvsOPD').getContext('2d');
+  chartERvsOPDInst = new Chart(ctx2, {
+    type:'line',
+    data:{ labels, datasets:[
+      { label:'ER', data:days.map(d=>erMap[d]||0), borderColor:'#16A34A', backgroundColor:'rgba(22,163,74,0.08)', tension:0.4, fill:true, pointRadius:4 },
+      { label:'OPD', data:days.map(d=>opdMap[d]||0), borderColor:'#DB2777', backgroundColor:'rgba(219,39,119,0.08)', tension:0.4, fill:true, pointRadius:4 }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{usePointStyle:true}}}, scales:{ y:{ beginAtZero:true, grid:{color:'rgba(0,0,0,0.05)'} }, x:{ grid:{display:false} } } }
+  });
+}
+
+// ============================================================
+// ANALYTICS: OVER/UNDER TRIAGE
+// ============================================================
+function loadTriageAnalytics() {
+  const from = document.getElementById('ot_from').value;
+  const to = document.getElementById('ot_to').value;
+  let data = allPatients.filter(p => p.sendTo==='ER');
+  if (from) data = data.filter(p => (p.visitDate||'') >= from);
+  if (to) data = data.filter(p => (p.visitDate||'').slice(0,10) <= to);
+
+  // Group by month
+  const months = {};
+  data.forEach(p => {
+    const d = new Date(p.visitDate||'');
+    if (isNaN(d)) return;
+    const key = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    if (!months[key]) months[key] = { total:0, over:0, under:0 };
+    months[key].total++;
+    // Over: high triage but discharged
+    if (['Resuscitation','Emergency'].includes(p.triageLevel) && p.disposition==='Discharge') months[key].over++;
+    // Under: low triage but admit/dead
+    if (['Non Urgent','Semi Urgent'].includes(p.triageLevel) && ['Admit Ward','Admit ER','Dead'].includes(p.disposition)) months[key].under++;
+  });
+
+  const tbody = document.getElementById('triageAnalyticsTbody');
+  tbody.innerHTML = Object.entries(months).sort().map(([k,v]) => {
+    const dt = new Date(k+'-01');
+    const label = dt.toLocaleString('th-TH',{year:'numeric',month:'long'});
+    const overPct = v.total ? ((v.over/v.total)*100).toFixed(1)+'%' : '0%';
+    const underPct = v.total ? ((v.under/v.total)*100).toFixed(1)+'%' : '0%';
+    return `<tr>
+      <td>${label}</td><td>${v.total}</td>
+      <td style="color:var(--warning);font-weight:700">${v.over}</td>
+      <td style="color:var(--warning)">${overPct}</td>
+      <td style="color:var(--danger);font-weight:700">${v.under}</td>
+      <td style="color:var(--danger)">${underPct}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--gray-500)">ไม่มีข้อมูลในช่วงเวลานี้</td></tr>';
+}
+
+// ============================================================
+// ANALYTICS: FAST TRACK
+// ============================================================
+function switchFTTab(tab, btn) {
+  document.querySelectorAll('#analytics-fasttrackPage .tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#analytics-fasttrackPage .tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('ftTab'+tab.charAt(0).toUpperCase()+tab.slice(1)).classList.add('active');
+}
+
+function loadFastTrackAnalytics() {
+  const from = document.getElementById('ft_from').value;
+  const to = document.getElementById('ft_to').value;
+  let data = allPatients;
+  if (from) data = data.filter(p => (p.visitDate||'') >= from);
+  if (to) data = data.filter(p => (p.visitDate||'').slice(0,10) <= to);
+
+  const trauma = data.filter(p => p.fastTrackType==='Trauma');
+  document.getElementById('ft_traumaTotal').textContent = trauma.length;
+
+  const sysMap = { Ortho:0, Cardio:0, Sx:0, Respi:0, Neuro:0, Other:0 };
+  trauma.forEach(p => { (p.injuredSystems||'').split(',').forEach(s => { if(s && sysMap[s]!==undefined) sysMap[s]++; }); });
+  document.getElementById('ft_systems').innerHTML = Object.entries(sysMap).map(([k,v]) =>
+    `<div class="stat-row" style="font-size:13px"><span>${k}</span><span style="font-weight:700">${v}</span></div>`).join('');
+
+  const procMap = { CT:0, ETT:0, ICD:0, FAST:0, CPR:0 };
+  trauma.forEach(p => { (p.procedures||'').split(',').forEach(s => { if(s && procMap[s]!==undefined) procMap[s]++; }); });
+  document.getElementById('ft_procedures').innerHTML = Object.entries(procMap).map(([k,v]) =>
+    `<div class="stat-row" style="font-size:13px"><span>${k}</span><span style="font-weight:700">${v}</span></div>`).join('');
+
+  const blood = trauma.filter(p => p.bloodTransfusion==='true');
+  document.getElementById('ft_blood').textContent = blood.length;
+  const refers = trauma.filter(p => p.referTime);
+  document.getElementById('ft_refer').textContent = refers.length;
+
+  // Trend chart
+  const dayMap = {};
+  data.filter(p=>p.fastTrackType).forEach(p => {
+    const d=(p.visitDate||'').slice(0,10);
+    if(d) dayMap[d]=(dayMap[d]||0)+1;
+  });
+  const days = Object.keys(dayMap).sort().slice(-30);
+  const labels = days.map(d => { const dt=new Date(d); return dt.getDate()+' '+(dt.toLocaleString('th-TH',{month:'short'})); });
+
+  if (chartFTInst) chartFTInst.destroy();
+  const ctx = document.getElementById('chartFastTrack')?.getContext('2d');
+  if (ctx) {
+    chartFTInst = new Chart(ctx, {
+      type:'line',
+      data:{ labels, datasets:[{ label:'Fast Track', data:days.map(d=>dayMap[d]||0), borderColor:'#16A34A', backgroundColor:'rgba(22,163,74,0.08)', tension:0.4, fill:true, pointRadius:4 }] },
+      options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ y:{beginAtZero:true,grid:{color:'rgba(0,0,0,0.05)'}}, x:{grid:{display:false}} } }
+    });
+  }
+
+  // Detail tabs
+  const stroke = data.filter(p=>p.fastTrackType==='Stroke');
+  const dtn = stroke.filter(p=>p.rtpaGiven==='ให้'&&p.rtpaTime&&p.visitDate).map(p=>Math.round((new Date(p.rtpaTime)-new Date(p.visitDate))/60000));
+  const avgDTN = dtn.length ? Math.round(dtn.reduce((a,b)=>a+b,0)/dtn.length) : 0;
+  document.getElementById('ftStrokeDetail').innerHTML = `
+    <div class="form-row col3">
+      <div class="card" style="padding:16px;text-align:center"><div style="font-size:12px;color:var(--gray-500);font-weight:700">Stroke ทั้งหมด</div><div style="font-size:28px;font-weight:700;color:#1d4ed8">${stroke.length}</div></div>
+      <div class="card" style="padding:16px;text-align:center"><div style="font-size:12px;color:var(--gray-500);font-weight:700">ได้รับ rT-PA</div><div style="font-size:28px;font-weight:700;color:#16A34A">${stroke.filter(p=>p.rtpaGiven==='ให้').length}</div></div>
+      <div class="card" style="padding:16px;text-align:center"><div style="font-size:12px;color:var(--gray-500);font-weight:700">เฉลี่ย DTN (นาที)</div><div style="font-size:28px;font-weight:700;color:#c2410c">${avgDTN}</div></div>
+    </div>`;
+
+  const stemi = data.filter(p=>p.fastTrackType==='STEMI');
+  document.getElementById('ftStemiDetail').innerHTML = `
+    <div class="form-row col2">
+      <div class="card" style="padding:16px;text-align:center"><div style="font-size:12px;color:var(--gray-500);font-weight:700">STEMI ทั้งหมด</div><div style="font-size:28px;font-weight:700;color:#be123c">${stemi.length}</div></div>
+      <div class="card" style="padding:16px"><div style="font-size:12px;color:var(--gray-500);font-weight:700;margin-bottom:8px">Cath Lab</div>${[...new Set(stemi.map(p=>p.cathLabHospital).filter(Boolean))].map(h=>`<div style="font-size:13px;padding:4px 0">${h}</div>`).join('')||'<div style="color:var(--gray-500);font-size:13px">ไม่มีข้อมูล</div>'}</div>
+    </div>`;
+
+  const sepsis = data.filter(p=>p.fastTrackType==='Sepsis');
+  const atbTimes = sepsis.filter(p=>p.sepsisDialogTime&&p.antibioticTime).map(p=>Math.round((new Date(p.antibioticTime)-new Date(p.sepsisDialogTime))/60000));
+  const avgATB = atbTimes.length ? Math.round(atbTimes.reduce((a,b)=>a+b,0)/atbTimes.length) : 0;
+  document.getElementById('ftSepsisDetail').innerHTML = `
+    <div class="form-row col2">
+      <div class="card" style="padding:16px;text-align:center"><div style="font-size:12px;color:var(--gray-500);font-weight:700">Sepsis ทั้งหมด</div><div style="font-size:28px;font-weight:700;color:#15803d">${sepsis.length}</div></div>
+      <div class="card" style="padding:16px;text-align:center"><div style="font-size:12px;color:var(--gray-500);font-weight:700">เฉลี่ย Diag-to-ATB (นาที)</div><div style="font-size:28px;font-weight:700;color:#c2410c">${avgATB}</div></div>
+    </div>`;
+
+  document.getElementById('ftTraumaDetail').innerHTML = `
+    <div class="form-row col2">
+      <div class="card" style="padding:16px"><div style="font-size:12px;color:var(--gray-500);font-weight:700;margin-bottom:8px">ระบบที่บาดเจ็บ</div>${Object.entries(sysMap).map(([k,v])=>`<div class="stat-row"><span>${k}</span><span style="font-weight:700">${v}</span></div>`).join('')}</div>
+      <div class="card" style="padding:16px"><div style="font-size:12px;color:var(--gray-500);font-weight:700;margin-bottom:8px">หัตถการ</div>${Object.entries(procMap).map(([k,v])=>`<div class="stat-row"><span>${k}</span><span style="font-weight:700">${v}</span></div>`).join('')}</div>
+    </div>`;
+}
+
+// ============================================================
+// ANALYTICS: ADMIT LATE
+// ============================================================
+function loadAdmitAnalytics() {
+  const from = document.getElementById('al_from').value;
+  const to = document.getElementById('al_to').value;
+  let data = allPatients.filter(p => p.sendTo==='ER');
+  if (from) data = data.filter(p => (p.visitDate||'') >= from);
+  if (to) data = data.filter(p => (p.visitDate||'').slice(0,10) <= to);
+
+  const lateAdmit = data.filter(p => {
+    if (!p.dischargeTime || !p.visitDate) return false;
+    const m = (new Date(p.dischargeTime)-new Date(p.visitDate))/60000;
+    return m > 120 && ['Admit Ward','Admit ER'].includes(p.disposition);
+  });
+
+  const wardMap = {};
+  lateAdmit.forEach(p => { const k=p.admitWard||'ไม่ระบุ'; wardMap[k]=(wardMap[k]||0)+1; });
+  document.getElementById('admitLateByWard').innerHTML = Object.entries(wardMap).length
+    ? Object.entries(wardMap).map(([k,v])=>`<div class="stat-row"><span>${k}</span><span style="font-weight:700;color:var(--warning)">${v} ราย</span></div>`).join('')
+    : '<div style="color:var(--gray-500);font-size:13px">ไม่มีข้อมูล</div>';
+
+  const critical = lateAdmit.filter(p => ['Resuscitation','Emergency'].includes(p.triageLevel));
+  document.getElementById('admitLateCritical').textContent = critical.length;
+
+  const reasonMap = {};
+  lateAdmit.forEach(p => { const k=p.lateAdmitReason||'ไม่ระบุ'; reasonMap[k]=(reasonMap[k]||0)+1; });
+  document.getElementById('admitLateReasons').innerHTML = Object.entries(reasonMap).length
+    ? Object.entries(reasonMap).map(([k,v])=>`<div class="stat-row" style="font-size:13px"><span>${k}</span><span style="font-weight:700;color:var(--danger)">${v} ราย</span></div>`).join('')
+    : '<div style="font-size:13px;color:var(--gray-500)">ไม่มีข้อมูล</div>';
+}
+
+// ============================================================
+// SEARCH
+// ============================================================
+function doSearch() {
+  const q = document.getElementById('s_query').value.toLowerCase().trim();
+  const date = document.getElementById('s_date').value;
+  const shift = document.getElementById('s_shift').value;
+
+  let results = allPatients;
+  if (q) results = results.filter(p => p.name?.toLowerCase().includes(q) || p.hn?.includes(q));
+  if (date) results = results.filter(p => (p.visitDate||'').startsWith(date));
+  if (shift) results = results.filter(p => p.shift === shift);
+
+  renderSearchTable(results);
+}
+
+function renderSearchTable(data) {
+  const el = document.getElementById('searchResults');
+  if (!data || !data.length) {
+    el.innerHTML = '<div class="empty-state"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><p>ไม่พบข้อมูล</p></div>';
+    return;
+  }
+  el.innerHTML = `<div class="table-wrap"><table>
+    <thead><tr>
+      <th>วันที่</th><th>HN</th><th>ชื่อ-สกุล</th><th>อายุ</th><th>ESI Level</th><th>Fast Track</th><th>Disposition</th><th>เวลาใน ER</th><th>ดำเนินการ</th>
+    </tr></thead>
+    <tbody>
+    ${data.slice(0,100).map(p => {
+      const los = p.visitDate && p.dischargeTime ? Math.round((new Date(p.dischargeTime)-new Date(p.visitDate))/60000) : null;
+      const losStr = los !== null ? (los>=60 ? Math.floor(los/60)+'ชม.'+los%60+'น.' : los+'น.') : '-';
+      const dateStr = p.visitDate ? new Date(p.visitDate).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}) : '-';
+      return `<tr>
+        <td style="font-size:12px">${dateStr}</td>
+        <td style="font-weight:700">${p.hn||'-'}</td>
+        <td>${p.name||'-'}</td>
+        <td>${p.age||'-'}</td>
+        <td><span class="badge badge-${getTriageBadgeClass(p.triageLevel)}" style="font-size:11px">${p.triageLevel||'-'}</span></td>
+        <td>${p.fastTrackType ? `<span class="badge ft-${p.fastTrackType.toLowerCase()}" style="font-size:11px">${p.fastTrackType}</span>` : '-'}</td>
+        <td style="font-size:13px">${p.disposition||'-'}</td>
+        <td style="font-size:13px">${losStr}</td>
+        <td><button class="btn btn-primary btn-sm" onclick="openPatientModal('${p.rowId}')">แก้ไข</button></td>
+      </tr>`;
+    }).join('')}
+    </tbody></table></div>
+    ${data.length>100?`<div style="text-align:center;padding:12px;font-size:13px;color:var(--gray-500)">แสดง 100 รายการแรกจากทั้งหมด ${data.length} รายการ</div>`:''}`;
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(msg, type='success') {
+  const icons = {
+    success: '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>',
+    error: '<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    warning: '<svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+  };
+  const t = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  t.innerHTML = icons[type] + msg;
+  document.getElementById('toastContainer').appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transform='translateX(20px)'; t.style.transition='all 0.3s'; setTimeout(()=>t.remove(),300); }, 3000);
+}
+
+
+
+
+// ============================================================
+// MOBILE SIDEBAR TOGGLE
+// ============================================================
+function toggleSidebar() {
+  const sb = document.getElementById('mainSidebar');
+  const ov = document.getElementById('sidebarOverlay');
+  sb.classList.toggle('expanded');
+  ov.classList.toggle('show');
+}
+// ปิด sidebar เมื่อคลิก nav item บน mobile
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.nav-item, .nav-sub-item').forEach(el => {
+    el.addEventListener('click', function() {
+      if (window.innerWidth <= 640) {
+        const sb = document.getElementById('mainSidebar');
+        const ov = document.getElementById('sidebarOverlay');
+        if (sb.classList.contains('expanded')) {
+          sb.classList.remove('expanded');
+          ov.classList.remove('show');
+        }
+      }
+    });
+  });
+});
+
+// ============================================================
+// STAMP NOW — ประทับเวลาปัจจุบัน (UTC+7)
+// ============================================================
+function stampNow(fieldId) {
+  const now = new Date();
+  const thOffset = 7 * 60;
+  const thTime = new Date(now.getTime() + (thOffset + now.getTimezoneOffset()) * 60000);
+  const pad = n => String(n).padStart(2,'0');
+  const val = thTime.getFullYear()+'-'+pad(thTime.getMonth()+1)+'-'+pad(thTime.getDate())
+             +'T'+pad(thTime.getHours())+':'+pad(thTime.getMinutes());
+  const el = document.getElementById(fieldId);
+  if (el) {
+    el.value = val;
+    el.dispatchEvent(new Event('input')); // trigger oninput handlers
+  }
+}
+
+// ============================================================
+// GAS CODE GENERATOR
+// ============================================================
+function generateGASCode() {
+  const sheetId = document.getElementById('gasSheetId').value.trim();
+  if (!sheetId) { showToast('กรุณากรอก Spreadsheet ID', 'error'); return; }
+
+  const headers = [
+    'rowId','timestamp','visitDate','shift','hn','name','gender','age',
+    'triageLevel','arrivalBy','sendTo','isTrauma','traumaCause','fastTrackType',
+    'gcsScore','injuredSystems','procedures','bloodTransfusion','bloodRequestTime',
+    'bloodGivenTime','referTime','destHospitalAcceptTime','nihssScore',
+    'strokeActivateTime','strokeCTTime','strokeConsultTime','rtpaGiven','rtpaTime',
+    'strokeAdmitTime','ekgTime','pccConsultTime','pccAcceptTime','cathLabHospital',
+    'sosScore','sepsisDialogTime','antibioticTime','disposition','admitWard',
+    'referDestination','lateAdmitReason','dischargeTime'
+  ];
+
+  const code = `// ============================================================
+// ERIS Backend - Google Apps Script
+// โรงพยาบาลบางใหญ่
+// ============================================================
+
+const SHEET_ID   = '${sheetId}';
+const SHEET_NAME = 'DataER';
+
+const HEADERS = ${JSON.stringify(headers, null, 2)};
+
+// สร้าง Sheet + Header อัตโนมัติถ้ายังไม่มี
+function setupSheet() {
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  let sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+    sheet.getRange(1, 1, 1, HEADERS.length)
+      .setBackground('#1A56DB').setFontColor('#FFFFFF')
+      .setFontWeight('bold').setFontSize(11);
+    sheet.setFrozenRows(1);
+    sheet.autoResizeColumns(1, HEADERS.length);
+    Logger.log('สร้าง Sheet DataER และ Header เรียบร้อย');
+  }
+  return sheet;
+}
+
+function doGet(e) {
+  const sheet = setupSheet();
+  const [hdrs, ...rows] = sheet.getDataRange().getValues();
+  const action = (e.parameter && e.parameter.action) || 'getAllData';
+
+  let data = rows.map(row => {
+    const obj = {};
+    hdrs.forEach((h, i) => { obj[h] = row[i]; });
+    return obj;
+  }).filter(p => p.rowId);
+
+  if (action === 'getActivePatients') {
+    data = data.filter(p => p.sendTo === 'ER' && !p.disposition);
+  }
+  if (action === 'getPublicDisplay') {
+    data = data
+      .filter(p => p.sendTo === 'ER' && !p.disposition)
+      .map(p => ({
+        triageLevel:   p.triageLevel,
+        fastTrackType: p.fastTrackType,
+        nameFirst3:    String(p.name || '').slice(0, 3),
+        procedures:    p.procedures
+      }));
+  }
+
+  return buildResponse({ success: true, data });
+}
+
+function doPost(e) {
+  const body   = JSON.parse(e.postData.contents);
+  const sheet  = setupSheet();
+  const [hdrs] = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues();
+
+  if (body.action === 'saveTriage') {
+    const row = hdrs.map(h => (body.data[h] !== undefined ? body.data[h] : ''));
+    sheet.appendRow(row);
+    // ปรับความกว้างคอลัมน์หลังเพิ่มข้อมูล
+    sheet.autoResizeColumns(1, hdrs.length);
+    return buildResponse({ success: true });
+  }
+
+  if (body.action === 'updatePatient') {
+    const all    = sheet.getDataRange().getValues();
+    const ridIdx = hdrs.indexOf('rowId');
+    const rowIdx = all.findIndex(r => r[ridIdx] === body.rowId);
+    if (rowIdx > 0) {
+      hdrs.forEach((h, i) => {
+        if (body.data[h] !== undefined) {
+          sheet.getRange(rowIdx + 1, i + 1).setValue(body.data[h]);
+        }
+      });
+    }
+    return buildResponse({ success: true });
+  }
+
+  return buildResponse({ success: false, message: 'Unknown action' });
+}
+
+function buildResponse(obj) {
+  const output = ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+  return output;
+}
+
+// ทดสอบการสร้าง Sheet (รันใน Editor ได้เลย)
+function testSetup() {
+  setupSheet();
+  Logger.log('Setup สำเร็จ');
+}`;
+
+  document.getElementById('gasCodeOutput').value = code;
+  // อัปเดต GAS_URL hint
+  showToast('สร้างโค้ดสำเร็จ — คัดลอกแล้วนำไปวางใน Apps Script', 'success');
+}
+
+function copyGASCode() {
+  const ta = document.getElementById('gasCodeOutput');
+  if (!ta.value) { showToast('กรุณาสร้างโค้ดก่อน', 'warning'); return; }
+  navigator.clipboard.writeText(ta.value).then(() => {
+    showToast('คัดลอกโค้ดสำเร็จ', 'success');
+  }).catch(() => {
+    ta.select(); document.execCommand('copy');
+    showToast('คัดลอกโค้ดสำเร็จ', 'success');
+  });
+}
+
+// Close modal on overlay click
+document.getElementById('patientModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+</script>
+
+<!-- ===== GAS SETUP MODAL ===== -->
+<div id="gasModal" class="modal-overlay">
+  <div class="modal" style="max-width:700px">
+    <div class="modal-header">
+      <h3>ตั้งค่า Google Apps Script (Backend)</h3>
+      <button class="modal-close" onclick="document.getElementById('gasModal').classList.remove('open')">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:20px">
+      <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:14px 16px;margin-bottom:16px;font-size:13px;color:#1E40AF">
+        <strong>วิธีใช้:</strong> คัดลอกโค้ดด้านล่าง → เปิด Google Sheet → Extensions → Apps Script → วางโค้ด → Deploy เป็น Web App
+      </div>
+      <div style="margin-bottom:12px">
+        <label class="form-label">Spreadsheet ID ของคุณ</label>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="gasSheetId" class="form-control" placeholder="วาง Spreadsheet ID ที่นี่ แล้วกดสร้างโค้ด">
+          <button class="btn btn-primary btn-sm" onclick="generateGASCode()" style="white-space:nowrap">สร้างโค้ด</button>
+        </div>
+      </div>
+      <div style="position:relative">
+        <textarea id="gasCodeOutput" class="form-control" rows="22" style="font-family:monospace;font-size:12px;line-height:1.5;resize:vertical;background:#1E293B;color:#E2E8F0;border-color:#334155;padding:16px" readonly></textarea>
+        <button onclick="copyGASCode()" class="btn btn-sm" style="position:absolute;top:8px;right:8px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:white;font-size:12px">คัดลอก</button>
+      </div>
+      <div style="margin-top:12px;font-size:12px;color:var(--gray-500)">
+        หลัง Deploy → คัดลอก Web App URL → เปิดไฟล์ ERIS_System.html ด้วย Notepad → หาบรรทัด <code style="background:var(--gray-100);padding:2px 6px;border-radius:4px">const GAS_URL</code> → แทนที่ URL ใหม่
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
